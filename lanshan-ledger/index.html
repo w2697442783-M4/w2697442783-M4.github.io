@@ -112,10 +112,10 @@
     <div><label>买入量</label><input id="mQty" type="number" step="0.01" min="0" placeholder="25000"></div>
   </div>
   <div class="row">
-    <div><label>单位</label><select id="mUnit"><option>克</option><option>毫升</option><option>个</option></select></div>
+    <div><label>单位</label><select id="mUnit"><option>克</option><option>毫升</option><option>个</option><option>片</option><option>包</option><option>根</option></select></div>
     <div><label>备注（可选）</label><input id="mNote" placeholder="品牌 / 在哪买的"></div>
   </div>
-  <button onclick="addMaterial()">＋ 添加原材料</button>
+  <button id="mSaveBtn" onclick="addMaterial()">＋ 添加原材料</button> <button id="mCancelBtn" class="ghost" style="display:none" onclick="cancelEdit('material')">取消修改</button>
   <div id="materialList"></div>
 </div>
 
@@ -135,7 +135,7 @@
   <div id="fIngRows"></div>
   <button class="ghost small" onclick="addFillingIngRow()">＋ 加一行原料</button>
   <p class="hint" style="margin:9px 0;">配比用量尽量都按克填；“一锅做好后有多少”不填，就按配料总重估算（煮制有损耗时，填实际出锅量更准）。</p>
-  <button onclick="addFilling()">保存馅料</button>
+  <button id="fSaveBtn" onclick="addFilling()">保存馅料</button> <button id="fCancelBtn" class="ghost" style="display:none" onclick="cancelEdit('filling')">取消修改</button>
   <div id="fillingList"></div>
 </div>
 
@@ -155,7 +155,7 @@
   <div id="dgIngRows"></div>
   <button class="ghost small" onclick="addDoughIngRow()">＋ 加一行原料</button>
   <p class="hint" style="margin:9px 0;">配比用量尽量都按克填；“一批做好后有多少”不填，就按配料总重估算（发酵、分割有损耗时，填实际量更准）。</p>
-  <button onclick="addDough()">保存面团</button>
+  <button id="dgSaveBtn" onclick="addDough()">保存面团</button> <button id="dgCancelBtn" class="ghost" style="display:none" onclick="cancelEdit('dough')">取消修改</button>
   <div id="doughList"></div>
 </div>
 
@@ -183,7 +183,7 @@
     <div><label>现在售价（元/个）</label><input id="pPrice" type="number" step="0.01" min="0" placeholder="12"></div>
     <div><label>目标毛利率 %</label><input id="pMargin" type="number" step="1" min="0" max="95" value="55"></div>
   </div>
-  <button onclick="addProduct()">保存产品卡</button>
+  <button id="pSaveBtn" onclick="addProduct()">保存产品卡</button> <button id="pCancelBtn" class="ghost" style="display:none" onclick="cancelEdit('product')">取消修改</button>
   <div id="productList"></div>
 </div>
 
@@ -282,6 +282,29 @@ function prodUnitCost(p){
 }
 function esc(s){ return String(s||'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 
+/* ---------- edit state ---------- */
+let editing = {material:null, filling:null, dough:null, product:null};
+const EDIT_UI = {
+  material:{btn:'mSaveBtn', cancel:'mCancelBtn', add:'＋ 添加原材料', save:'保存修改'},
+  filling:{btn:'fSaveBtn', cancel:'fCancelBtn', add:'保存馅料', save:'保存修改'},
+  dough:{btn:'dgSaveBtn', cancel:'dgCancelBtn', add:'保存面团', save:'保存修改'},
+  product:{btn:'pSaveBtn', cancel:'pCancelBtn', add:'保存产品卡', save:'保存修改'}
+};
+function setEditing(kind, id){
+  editing[kind] = id;
+  const ui = EDIT_UI[kind];
+  document.getElementById(ui.btn).textContent = id ? ui.save : ui.add;
+  document.getElementById(ui.cancel).style.display = id ? '' : 'none';
+}
+function cancelEdit(kind){
+  setEditing(kind, null);
+  if(kind==='material'){ ['mName','mPrice','mQty','mNote'].forEach(i=>document.getElementById(i).value=''); }
+  if(kind==='filling'){ document.getElementById('fName').value=''; document.getElementById('fOutQty').value=''; document.getElementById('fIngRows').innerHTML=''; addFillingIngRow(); }
+  if(kind==='dough'){ document.getElementById('dgName').value=''; document.getElementById('dgOutQty').value=''; document.getElementById('dgIngRows').innerHTML=''; addDoughIngRow(); }
+  if(kind==='product'){ ['pName','pYield','pPrice','pPack','pMargin'].forEach(i=>document.getElementById(i).value=''); document.getElementById('ingRows').innerHTML=''; addIngRow(); document.getElementById('fillRows').innerHTML=''; addFillRow(); document.getElementById('doughRows').innerHTML=''; addDoughRow(); }
+}
+function scrollToId(id){ const el=document.getElementById(id); if(el) el.scrollIntoView({behavior:'smooth', block:'center'}); }
+
 /* ---------- materials ---------- */
 function addMaterial(){
   const name = document.getElementById('mName').value.trim();
@@ -290,9 +313,19 @@ function addMaterial(){
   const unit = document.getElementById('mUnit').value;
   const note = document.getElementById('mNote').value.trim();
   if(!name || !(price>=0) || !(qty>0)){ alert('名称、买入价、买入量都要填'); return; }
-  db.materials.push({id:uid(), name, price, qty, unit, note});
+  if(editing.material){ const m = matById(editing.material); if(m) Object.assign(m, {name, price, qty, unit, note}); setEditing('material', null); }
+  else db.materials.push({id:uid(), name, price, qty, unit, note});
   document.getElementById('mName').value=''; document.getElementById('mPrice').value=''; document.getElementById('mQty').value=''; document.getElementById('mNote').value='';
   save();
+}
+function editMaterial(id){
+  const m = matById(id); if(!m) return;
+  document.getElementById('mName').value=m.name;
+  document.getElementById('mPrice').value=m.price;
+  document.getElementById('mQty').value=m.qty;
+  document.getElementById('mUnit').value=m.unit;
+  document.getElementById('mNote').value=m.note||'';
+  setEditing('material', id); scrollToId('mName');
 }
 function delMaterial(id){
   if(db.products.some(p=>p.ings.some(i=>i.matId===id)) || (db.fillings||[]).some(f=>f.ings.some(i=>i.matId===id)) || (db.doughs||[]).some(f=>f.ings.some(i=>i.matId===id))){ alert('有产品或馅料正在用这个原材料，先改掉再删'); return; }
@@ -325,9 +358,20 @@ function addFilling(){
   });
   if(!name || ings.length===0){ alert('馅料名、至少一行原料配比，都要填'); return; }
   if(!db.fillings) db.fillings = [];
-  db.fillings.push({id:uid(), name, outQty, outUnit, ings});
+  if(editing.filling){ const f = fillById(editing.filling); if(f) Object.assign(f, {name, outQty, outUnit, ings}); setEditing('filling', null); }
+  else db.fillings.push({id:uid(), name, outQty, outUnit, ings});
   document.getElementById('fName').value=''; document.getElementById('fOutQty').value=''; document.getElementById('fIngRows').innerHTML=''; addFillingIngRow();
   save();
+}
+function editFilling(id){
+  const f = fillById(id); if(!f) return;
+  document.getElementById('fName').value=f.name;
+  document.getElementById('fOutQty').value=f.outQty||'';
+  document.getElementById('fOutUnit').value=f.outUnit||'克';
+  const rows=document.getElementById('fIngRows'); rows.innerHTML='';
+  (f.ings||[]).forEach(i=>addFillingIngRow(ingValueOf(i), i.amount));
+  if(!rows.children.length) addFillingIngRow();
+  setEditing('filling', id); scrollToId('fName');
 }
 function delFilling(id){
   if(db.products.some(p=>(p.fillings||[]).some(i=>i.fillingId===id))){ alert('有产品正在用这个馅料，先改产品卡再删'); return; }
@@ -360,9 +404,20 @@ function addDough(){
   });
   if(!name || ings.length===0){ alert('面团名、至少一行原料配比，都要填'); return; }
   if(!db.doughs) db.doughs = [];
-  db.doughs.push({id:uid(), name, outQty, outUnit, ings});
+  if(editing.dough){ const f = doughById(editing.dough); if(f) Object.assign(f, {name, outQty, outUnit, ings}); setEditing('dough', null); }
+  else db.doughs.push({id:uid(), name, outQty, outUnit, ings});
   document.getElementById('dgName').value=''; document.getElementById('dgOutQty').value=''; document.getElementById('dgIngRows').innerHTML=''; addDoughIngRow();
   save();
+}
+function editDough(id){
+  const f = doughById(id); if(!f) return;
+  document.getElementById('dgName').value=f.name;
+  document.getElementById('dgOutQty').value=f.outQty||'';
+  document.getElementById('dgOutUnit').value=f.outUnit||'克';
+  const rows=document.getElementById('dgIngRows'); rows.innerHTML='';
+  (f.ings||[]).forEach(i=>addDoughIngRow(ingValueOf(i), i.amount));
+  if(!rows.children.length) addDoughIngRow();
+  setEditing('dough', id); scrollToId('dgName');
 }
 function delDough(id){
   if(db.products.some(p=>(p.doughs||[]).some(i=>i.doughId===id))){ alert('有产品正在用这个面团，先改产品卡再删'); return; }
@@ -397,9 +452,15 @@ function addFillRow(fillingId, amount){
   sel.onchange = sync; sync();
 }
 function refreshDynamicSelects(){
-  document.querySelectorAll('.ingMat, .fIngMat, .dgIngMat').forEach(sel=>{
+  document.querySelectorAll('.ingMat').forEach(sel=>{
     const cur = sel.value;
     sel.innerHTML = db.materials.map(m=>'<option value="'+m.id+'">'+esc(m.name)+'（'+esc(m.unit)+'）</option>').join('');
+    if(cur) sel.value = cur;
+    if(sel.onchange) sel.onchange();
+  });
+  document.querySelectorAll('.fIngMat, .dgIngMat').forEach(sel=>{
+    const cur = sel.value;
+    sel.innerHTML = componentOpts(cur);
     if(cur) sel.value = cur;
     if(sel.onchange) sel.onchange();
   });
@@ -436,7 +497,7 @@ function addProduct(){
   const price = parseFloat(document.getElementById('pPrice').value);
   const margin = parseFloat(document.getElementById('pMargin').value);
   const ings = [];
-  document.querySelectorAll('.ing-row').forEach(r=>{
+  document.querySelectorAll('#ingRows .ing-row').forEach(r=>{
     const matId = r.querySelector('.ingMat').value;
     const amount = parseFloat(r.querySelector('.ingAmt').value);
     if(matId && amount>0) ings.push({matId, amount});
@@ -454,9 +515,25 @@ function addProduct(){
     if(fillingId && amount>0) fills.push({fillingId, amount});
   });
   if(!name || !(yld>0) || !(price>0) || (ings.length===0 && fills.length===0 && doughs.length===0)){ alert('产品名、一批出几个、售价、至少选一样（面团、馅料或其他配料），都要填'); return; }
-  db.products.push({id:uid(), name, yield:yld, pack, price, margin:isNaN(margin)?55:margin, ings, fillings:fills, doughs});
+  if(editing.product){ const p = prodById(editing.product); if(p) Object.assign(p, {name, yield:yld, pack, price, margin:isNaN(margin)?55:margin, ings, fillings:fills, doughs}); setEditing('product', null); }
+  else db.products.push({id:uid(), name, yield:yld, pack, price, margin:isNaN(margin)?55:margin, ings, fillings:fills, doughs});
   document.getElementById('pName').value=''; document.getElementById('pYield').value=''; document.getElementById('pPrice').value=''; document.getElementById('ingRows').innerHTML=''; addIngRow(); document.getElementById('fillRows').innerHTML=''; addFillRow(); document.getElementById('doughRows').innerHTML=''; addDoughRow();
   save();
+}
+function editProduct(id){
+  const p = prodById(id); if(!p) return;
+  document.getElementById('pName').value=p.name;
+  document.getElementById('pYield').value=p.yield;
+  document.getElementById('pPack').value=p.pack||'';
+  document.getElementById('pPrice').value=p.price;
+  document.getElementById('pMargin').value=p.margin==null?'':p.margin;
+  const ir=document.getElementById('ingRows'); ir.innerHTML='';
+  (p.ings||[]).forEach(i=>addIngRow(i.matId, i.amount)); if(!ir.children.length) addIngRow();
+  const fr=document.getElementById('fillRows'); fr.innerHTML='';
+  (p.fillings||[]).forEach(i=>addFillRow(i.fillingId, i.amount)); if(!fr.children.length) addFillRow();
+  const dr=document.getElementById('doughRows'); dr.innerHTML='';
+  (p.doughs||[]).forEach(i=>addDoughRow(i.doughId, i.amount)); if(!dr.children.length) addDoughRow();
+  setEditing('product', id); scrollToId('pName');
 }
 function delProduct(id){ db.products = db.products.filter(p=>p.id!==id); save(); }
 
@@ -480,7 +557,7 @@ function render(){
   // materials
   const ml = document.getElementById('materialList');
   ml.innerHTML = db.materials.length ? '<table><tr><th>名称</th><th class="num">买入价</th><th class="num">买入量</th><th class="num">折合单价</th><th></th></tr>' +
-    db.materials.map(m=>'<tr><td>'+esc(m.name)+(m.note?'<br><span style="color:#b3a58d;font-size:11px">'+esc(m.note)+'</span>':'')+'</td><td class="num">'+money(m.price)+'</td><td class="num">'+m.qty+m.unit+'</td><td class="num">'+money(matUnitCost(m))+'/'+m.unit+'</td><td><button class="ghost small" onclick="delMaterial(\''+m.id+'\')">删</button></td></tr>').join('') + '</table>'
+    db.materials.map(m=>'<tr><td>'+esc(m.name)+(m.note?'<br><span style="color:#b3a58d;font-size:11px">'+esc(m.note)+'</span>':'')+'</td><td class="num">'+money(m.price)+'</td><td class="num">'+m.qty+m.unit+'</td><td class="num">'+money(matUnitCost(m))+'/'+m.unit+'</td><td style="white-space:nowrap"><button class="ghost small" onclick="editMaterial(\''+m.id+'\')">改</button> <button class="ghost small" onclick="delMaterial(\''+m.id+'\')">删</button></td></tr>').join('') + '</table>'
     : '<div class="empty">还没有原材料，先把采购价填进来。</div>';
   refreshDynamicSelects();
   // fillings
@@ -490,7 +567,7 @@ function render(){
       const bc = fillingBatchCost(f); const oq = fillingOutQty(f); const uc = fillingUnitCost(f); const unit = f.outUnit||'克';
       return '<details><summary><b>'+esc(f.name)+'</b> — 一锅成本 '+money(bc)+'｜出 '+oq+unit+'｜每'+unit+' '+money(uc)+'</summary>' +
         '<table>' + (f.ings||[]).map(i=>{ const r=ingRef(i); return r?'<tr><td>'+esc(r.name)+'</td><td class="num">一锅用 '+i.amount+r.unit+'</td><td class="num">'+money(ingUnitCost(i)*i.amount)+'</td></tr>':''; }).join('') + '</table>' +
-        '<div class="toolbar"><button class="ghost small" onclick="delFilling(\''+f.id+'\')">删这个馅料</button></div></details>';
+        '<div class="toolbar"><button class="ghost small" onclick="editFilling(\''+f.id+'\')">改这个馅料</button> <button class="ghost small" onclick="delFilling(\''+f.id+'\')">删这个馅料</button></div></details>';
     }).join('') : '<div class="empty">还没有馅料。先建一个馅，产品成本卡里就能直接选。</div>';
   }
   // doughs
@@ -500,7 +577,7 @@ function render(){
       const bc = doughBatchCost(f); const oq = doughOutQtyCalc(f); const uc = doughUnitCost(f); const unit = f.outUnit||'克';
       return '<details><summary><b>'+esc(f.name)+'</b> — 一批成本 '+money(bc)+'｜出 '+oq+unit+'｜每'+unit+' '+money(uc)+'</summary>' +
         '<table>' + (f.ings||[]).map(i=>{ const r=ingRef(i); return r?'<tr><td>'+esc(r.name)+'</td><td class="num">一批用 '+i.amount+r.unit+'</td><td class="num">'+money(ingUnitCost(i)*i.amount)+'</td></tr>':''; }).join('') + '</table>' +
-        '<div class="toolbar"><button class="ghost small" onclick="delDough(\''+f.id+'\')">删这个面团</button></div></details>';
+        '<div class="toolbar"><button class="ghost small" onclick="editDough(\''+f.id+'\')">改这个面团</button> <button class="ghost small" onclick="delDough(\''+f.id+'\')">删这个面团</button></div></details>';
     }).join('') : '<div class="empty">还没有面团。先建一款面团，产品里就能直接选来组合。</div>';
   }
   // product ing select refresh keeps existing rows; product select for daily
@@ -519,7 +596,7 @@ function render(){
       (p.doughs||[]).map(i=>{ const f=doughById(i.doughId); return f?'<tr><td>面团：'+esc(f.name)+'</td><td class="num">一批用 '+i.amount+(f.outUnit||'克')+'</td><td class="num">'+money(doughUnitCost(f)*i.amount)+'</td></tr>':''; }).join('') +
       (p.fillings||[]).map(i=>{ const f=fillById(i.fillingId); return f?'<tr><td>馅料：'+esc(f.name)+'</td><td class="num">一批用 '+i.amount+(f.outUnit||'克')+'</td><td class="num">'+money(fillingUnitCost(f)*i.amount)+'</td></tr>':''; }).join('') +
       '<tr><td>包装</td><td></td><td class="num">'+money(p.pack||0)+'/个</td></tr></table>' +
-      '<div class="toolbar"><button class="ghost small" onclick="delProduct(\''+p.id+'\')">删这张卡</button></div></details>';
+      '<div class="toolbar"><button class="ghost small" onclick="editProduct(\''+p.id+'\')">改这张卡</button> <button class="ghost small" onclick="delProduct(\''+p.id+'\')">删这张卡</button></div></details>';
   }).join('') : '<div class="empty">还没有产品卡。</div>';
   // days
   const dl = document.getElementById('dayList');

@@ -545,7 +545,7 @@ render();
 </script>
 <script>
 /* ================= 云端同步层（Cloudflare Worker + KV） ================= */
-const WORKER_URL = "https://lanshan-ledger.w2697442783.workers.dev"; /* 形如 https://lanshan-ledger.xxx.workers.dev，不要带末尾斜杠 */
+const WORKER_URL = "https://lanshan-ledger-d7gtn137ade40dafd-1568461285.ap-shanghai.app.tcloudbase.com/lanshan"; /* 形如 https://lanshan-ledger.xxx.workers.dev，不要带末尾斜杠 */
 const PASS_KEY = "lanshan_passhash_v1";
 let passHash = localStorage.getItem(PASS_KEY) || null;
 let lcDocId = null, pushTimer = null, pushing = false, pushQueued = false;
@@ -560,7 +560,7 @@ async function sha256hex(text){
   return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
 }
 async function workerCall(route, payload){
-  const r = await fetch(WORKER_URL + route, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  const r = await fetch(WORKER_URL + route, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({route: route}, payload)) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || ("请求失败 " + r.status));
   return j;

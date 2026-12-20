@@ -235,13 +235,43 @@ function money(n){ return '¥' + (Math.round(n*100)/100).toLocaleString('zh-CN')
 function matById(id){ return db.materials.find(m=>m.id===id); }
 function matUnitCost(m){ return m.qty>0 ? m.price/m.qty : 0; }
 function fillById(id){ return (db.fillings||[]).find(f=>f.id===id); }
-function fillingBatchCost(f){ let total = 0; (f.ings||[]).forEach(i=>{ const m = matById(i.matId); if(m) total += matUnitCost(m) * i.amount; }); return total; }
+function fillingBatchCost(f, seen){ let total = 0; (f.ings||[]).forEach(i=>{ total += ingUnitCost(i, seen) * i.amount; }); return total; }
 function fillingOutQty(f){ if(f.outQty>0) return f.outQty; return (f.ings||[]).reduce((sum,i)=>sum + (parseFloat(i.amount)||0), 0); }
-function fillingUnitCost(f){ const q = fillingOutQty(f); return q>0 ? fillingBatchCost(f)/q : 0; }
+function fillingUnitCost(f, seen){ const q = fillingOutQty(f); return q>0 ? fillingBatchCost(f, seen)/q : 0; }
 function doughById(id){ return (db.doughs||[]).find(f=>f.id===id); }
-function doughBatchCost(f){ let total = 0; (f.ings||[]).forEach(i=>{ const m = matById(i.matId); if(m) total += matUnitCost(m) * i.amount; }); return total; }
+function doughBatchCost(f, seen){ let total = 0; (f.ings||[]).forEach(i=>{ total += ingUnitCost(i, seen) * i.amount; }); return total; }
 function doughOutQtyCalc(f){ if(f.outQty>0) return f.outQty; return (f.ings||[]).reduce((sum,i)=>sum + (parseFloat(i.amount)||0), 0); }
-function doughUnitCost(f){ const q = doughOutQtyCalc(f); return q>0 ? doughBatchCost(f)/q : 0; }
+function doughUnitCost(f, seen){ const q = doughOutQtyCalc(f); return q>0 ? doughBatchCost(f, seen)/q : 0; }
+/* 配料行可以引用原材料、面团（汤种/烫种/鲁邦种等种面）或馅料 */
+function ingUnitCost(i, seen){
+  seen = seen || new Set();
+  if(i.matId){ const m = matById(i.matId); return m ? matUnitCost(m) : 0; }
+  if(i.doughId){ if(seen.has('d'+i.doughId)) return 0; const f = doughById(i.doughId); if(!f) return 0; seen.add('d'+i.doughId); const c = doughUnitCost(f, seen); seen.delete('d'+i.doughId); return c; }
+  if(i.fillingId){ if(seen.has('f'+i.fillingId)) return 0; const f = fillById(i.fillingId); if(!f) return 0; seen.add('f'+i.fillingId); const c = fillingUnitCost(f, seen); seen.delete('f'+i.fillingId); return c; }
+  return 0;
+}
+function ingRef(i){
+  if(i.matId){ const m = matById(i.matId); return m ? {name:m.name, unit:m.unit} : null; }
+  if(i.doughId){ const f = doughById(i.doughId); return f ? {name:f.name, unit:f.outUnit||'克'} : null; }
+  if(i.fillingId){ const f = fillById(i.fillingId); return f ? {name:f.name, unit:f.outUnit||'克'} : null; }
+  return null;
+}
+function componentOpts(selected){
+  const opt = (v,label)=>'<option value="'+v+'"'+(v===selected?' selected':'')+'>'+label+'</option>';
+  let h = '<optgroup label="原材料">' + db.materials.map(m=>opt('m:'+m.id, esc(m.name)+'（'+esc(m.unit)+'）')).join('') + '</optgroup>';
+  if((db.doughs||[]).length) h += '<optgroup label="面团/种面">' + db.doughs.map(f=>opt('d:'+f.id, esc(f.name)+'（'+esc(f.outUnit||'克')+'）')).join('') + '</optgroup>';
+  if((db.fillings||[]).length) h += '<optgroup label="馅料">' + db.fillings.map(f=>opt('f:'+f.id, esc(f.name)+'（'+esc(f.outUnit||'克')+'）')).join('') + '</optgroup>';
+  return h;
+}
+function parseIngValue(v, amount){
+  if(!v) return null;
+  if(v.startsWith('d:')) return {doughId:v.slice(2), amount};
+  if(v.startsWith('f:')) return {fillingId:v.slice(2), amount};
+  if(v.startsWith('m:')) return {matId:v.slice(2), amount};
+  return {matId:v, amount};
+}
+function ingValueOf(i){ return i.doughId ? 'd:'+i.doughId : i.fillingId ? 'f:'+i.fillingId : 'm:'+i.matId; }
+function ingUnitOfValue(v){ const r = ingRef(parseIngValue(v,0)||{}); return r ? r.unit : ''; }
 function prodById(id){ return db.products.find(p=>p.id===id); }
 function prodUnitCost(p){
   let batch = 0;
@@ -273,14 +303,14 @@ function delMaterial(id){
 function addFillingIngRow(matId, amount){
   const wrap = document.getElementById('fIngRows');
   const div = document.createElement('div'); div.className='ing-row f-ing-row';
-  const opts = db.materials.map(m=>'<option value="'+m.id+'"'+(m.id===matId?' selected':'')+'>'+esc(m.name)+'（'+esc(m.unit)+'）</option>').join('');
-  div.innerHTML = '<div><label>原材料</label><select class="fIngMat">'+opts+'</select></div>' +
+  const selected = matId && matId.includes(':') ? matId : (matId ? 'm:'+matId : '');
+  div.innerHTML = '<div><label>配料</label><select class="fIngMat">'+componentOpts(selected)+'</select></div>' +
     '<div><label>一锅用量</label><input type="number" step="0.01" min="0" class="fIngAmt" value="'+(amount||'')+'" placeholder="500"></div>' +
     '<div><label>单位</label><input class="fIngUnit" disabled value=""></div>' +
     '<button class="ghost small" onclick="this.parentNode.remove()">删</button>';
   wrap.appendChild(div);
   const sel = div.querySelector('.fIngMat');
-  const sync = ()=>{ const m = matById(sel.value); div.querySelector('.fIngUnit').value = m ? m.unit : ''; };
+  const sync = ()=>{ div.querySelector('.fIngUnit').value = ingUnitOfValue(sel.value); };
   sel.onchange = sync; sync();
 }
 function addFilling(){
@@ -289,9 +319,9 @@ function addFilling(){
   const outUnit = document.getElementById('fOutUnit').value;
   const ings = [];
   document.querySelectorAll('.f-ing-row').forEach(r=>{
-    const matId = r.querySelector('.fIngMat').value;
     const amount = parseFloat(r.querySelector('.fIngAmt').value);
-    if(matId && amount>0) ings.push({matId, amount});
+    const ing = parseIngValue(r.querySelector('.fIngMat').value, amount);
+    if(ing && amount>0) ings.push(ing);
   });
   if(!name || ings.length===0){ alert('馅料名、至少一行原料配比，都要填'); return; }
   if(!db.fillings) db.fillings = [];
@@ -308,14 +338,14 @@ function delFilling(id){
 function addDoughIngRow(matId, amount){
   const wrap = document.getElementById('dgIngRows');
   const div = document.createElement('div'); div.className='ing-row dg-ing-row';
-  const opts = db.materials.map(m=>'<option value="'+m.id+'"'+(m.id===matId?' selected':'')+'>'+esc(m.name)+'（'+esc(m.unit)+'）</option>').join('');
-  div.innerHTML = '<div><label>原材料</label><select class="dgIngMat">'+opts+'</select></div>' +
+  const selected = matId && matId.includes(':') ? matId : (matId ? 'm:'+matId : '');
+  div.innerHTML = '<div><label>配料</label><select class="dgIngMat">'+componentOpts(selected)+'</select></div>' +
     '<div><label>一批用量</label><input type="number" step="0.01" min="0" class="dgIngAmt" value="'+(amount||'')+'" placeholder="1000"></div>' +
     '<div><label>单位</label><input class="dgIngUnit" disabled value=""></div>' +
     '<button class="ghost small" onclick="this.parentNode.remove()">删</button>';
   wrap.appendChild(div);
   const sel = div.querySelector('.dgIngMat');
-  const sync = ()=>{ const m = matById(sel.value); div.querySelector('.dgIngUnit').value = m ? m.unit : ''; };
+  const sync = ()=>{ div.querySelector('.dgIngUnit').value = ingUnitOfValue(sel.value); };
   sel.onchange = sync; sync();
 }
 function addDough(){
@@ -324,9 +354,9 @@ function addDough(){
   const outUnit = document.getElementById('dgOutUnit').value;
   const ings = [];
   document.querySelectorAll('.dg-ing-row').forEach(r=>{
-    const matId = r.querySelector('.dgIngMat').value;
     const amount = parseFloat(r.querySelector('.dgIngAmt').value);
-    if(matId && amount>0) ings.push({matId, amount});
+    const ing = parseIngValue(r.querySelector('.dgIngMat').value, amount);
+    if(ing && amount>0) ings.push(ing);
   });
   if(!name || ings.length===0){ alert('面团名、至少一行原料配比，都要填'); return; }
   if(!db.doughs) db.doughs = [];
@@ -459,7 +489,7 @@ function render(){
     fl.innerHTML = (db.fillings && db.fillings.length) ? db.fillings.map(f=>{
       const bc = fillingBatchCost(f); const oq = fillingOutQty(f); const uc = fillingUnitCost(f); const unit = f.outUnit||'克';
       return '<details><summary><b>'+esc(f.name)+'</b> — 一锅成本 '+money(bc)+'｜出 '+oq+unit+'｜每'+unit+' '+money(uc)+'</summary>' +
-        '<table>' + (f.ings||[]).map(i=>{ const m=matById(i.matId); return m?'<tr><td>'+esc(m.name)+'</td><td class="num">一锅用 '+i.amount+m.unit+'</td><td class="num">'+money(matUnitCost(m)*i.amount)+'</td></tr>':''; }).join('') + '</table>' +
+        '<table>' + (f.ings||[]).map(i=>{ const r=ingRef(i); return r?'<tr><td>'+esc(r.name)+'</td><td class="num">一锅用 '+i.amount+r.unit+'</td><td class="num">'+money(ingUnitCost(i)*i.amount)+'</td></tr>':''; }).join('') + '</table>' +
         '<div class="toolbar"><button class="ghost small" onclick="delFilling(\''+f.id+'\')">删这个馅料</button></div></details>';
     }).join('') : '<div class="empty">还没有馅料。先建一个馅，产品成本卡里就能直接选。</div>';
   }
@@ -469,7 +499,7 @@ function render(){
     dgl.innerHTML = (db.doughs && db.doughs.length) ? db.doughs.map(f=>{
       const bc = doughBatchCost(f); const oq = doughOutQtyCalc(f); const uc = doughUnitCost(f); const unit = f.outUnit||'克';
       return '<details><summary><b>'+esc(f.name)+'</b> — 一批成本 '+money(bc)+'｜出 '+oq+unit+'｜每'+unit+' '+money(uc)+'</summary>' +
-        '<table>' + (f.ings||[]).map(i=>{ const m=matById(i.matId); return m?'<tr><td>'+esc(m.name)+'</td><td class="num">一批用 '+i.amount+m.unit+'</td><td class="num">'+money(matUnitCost(m)*i.amount)+'</td></tr>':''; }).join('') + '</table>' +
+        '<table>' + (f.ings||[]).map(i=>{ const r=ingRef(i); return r?'<tr><td>'+esc(r.name)+'</td><td class="num">一批用 '+i.amount+r.unit+'</td><td class="num">'+money(ingUnitCost(i)*i.amount)+'</td></tr>':''; }).join('') + '</table>' +
         '<div class="toolbar"><button class="ghost small" onclick="delDough(\''+f.id+'\')">删这个面团</button></div></details>';
     }).join('') : '<div class="empty">还没有面团。先建一款面团，产品里就能直接选来组合。</div>';
   }
@@ -665,8 +695,12 @@ function ocrFillForm(kind, data, setState){
   rowsEl.innerHTML = '';
   let matched = 0; const unmatched = [];
   (data.items||[]).forEach(it=>{
+    const dg = (db.doughs||[]).find(x=>x.name===it.name);
+    const fl = (db.fillings||[]).find(x=>x.name===it.name);
     const m = matchMaterial(it.name);
-    if(m){ addRow(m.id, it.grams); matched++; }
+    if(dg){ addRow('d:'+dg.id, it.grams); matched++; }
+    else if(fl){ addRow('f:'+fl.id, it.grams); matched++; }
+    else if(m){ addRow(m.id, it.grams); matched++; }
     else unmatched.push(it);
   });
   if(!rowsEl.children.length) addRow();

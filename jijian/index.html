@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>迹件 · 小程序框架原型</title>
+<!--
+  迹件 / Ван-Трек 微信小程序平台框架原型（2026-12-20）
+  用途：先把平台大体框架立起来——首页服务宫格 + 中俄集运模块（试算/下单/查件/订单）先行，
+        本地配送、接机、搬家、住房、生活服务为占位入口，后续逐个接入。
+  说明：这是可交互的框架原型（单文件 HTML），页面结构与数据模型按微信小程序设计，
+        后续迁移为小程序原生页面（WXML/WXSS/JS）+ 微信云开发。价格、仓址、客服微信均为占位，待填。
+-->
+<style>
+  :root{
+    --ink:#101418; --ink2:#1c2229; --lime:#9BE815; --lime-d:#79b80e;
+    --bg:#f3f4f1; --card:#fff; --line:#e7e9e3; --mut:#7a8078; --txt:#20261f;
+    --r:16px; --shadow:0 6px 24px rgba(16,20,24,.08);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#0b0e11;color:var(--txt)}
+  /* 手机外框（桌面预览时居中，手机上全屏） */
+  .stage{min-height:100dvh;display:flex;align-items:center;justify-content:center;gap:36px;padding:20px}
+  .side{display:none;color:#c9d1c0;max-width:300px}
+  .side h1{font-size:26px;color:#fff;line-height:1.35;margin-bottom:12px}
+  .side h1 b{color:var(--lime)}
+  .side p{font-size:14px;line-height:1.8;color:#9aa593}
+  .side ul{margin:14px 0 0 18px;font-size:13.5px;line-height:2;color:#c9d1c0}
+  @media(min-width:900px){.side{display:block}}
+  .phone{width:min(400px,100vw);height:min(844px,100dvh);background:var(--bg);position:relative;overflow:hidden;display:flex;flex-direction:column}
+  @media(min-width:640px){.phone{border-radius:40px;box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 0 10px #1a1f24}}
+  /* 顶栏 */
+  .topbar{background:var(--ink);color:#fff;padding:14px 18px 12px;display:flex;align-items:center;gap:10px;flex:none}
+  .topbar .back{width:28px;height:28px;display:none;align-items:center;justify-content:center;cursor:pointer;font-size:20px;color:#fff;background:none;border:none}
+  .topbar.sub .back{display:flex}
+  .logo-mark{width:34px;height:34px;flex:none}
+  .brand-name{font-size:19px;font-weight:800;letter-spacing:2px;line-height:1.1}
+  .brand-sub{font-size:10.5px;color:#aeb8a6;letter-spacing:1.5px}
+  .top-title{font-size:16.5px;font-weight:700;display:none}
+  .topbar.sub .brand-block{display:none}
+  .topbar.sub .top-title{display:block}
+  .topbar .sp{flex:1}
+  .city{font-size:12px;color:#d7dec9;border:1px solid #333c34;padding:4px 10px;border-radius:99px}
+  /* 页面容器 */
+  .views{flex:1;overflow-y:auto;position:relative;scrollbar-width:none}
+  .views::-webkit-scrollbar{display:none}
+  .view{display:none;padding:16px 16px 26px;animation:fade .18s ease}
+  .view.on{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  /* 通用组件 */
+  .card{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:16px;margin-bottom:14px}
+  .sec-t{font-size:15px;font-weight:800;margin:4px 2px 12px;display:flex;align-items:center;gap:8px}
+  .sec-t::before{content:"";width:4px;height:16px;background:var(--lime);border-radius:2px}
+  .btn{display:block;width:100%;border:none;cursor:pointer;background:var(--lime);color:var(--ink);
+       font-size:16px;font-weight:800;padding:14px;border-radius:14px;letter-spacing:1px}
+  .btn:active{background:var(--lime-d)}
+  .btn.dark{background:var(--ink);color:#fff}
+  .btn.ghost{background:#eef0ea;color:var(--txt)}
+  .mut{color:var(--mut);font-size:12.5px;line-height:1.7}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:#eef7dc;color:#4c7a05}
+  .tag.grey{background:#eef0ea;color:var(--mut)}
+  .tag.dark{background:var(--ink);color:var(--lime)}
+  input,select,textarea{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px 13px;
+    font-size:15px;background:#fbfcfa;color:var(--txt);outline:none;font-family:inherit}
+  input:focus,select:focus,textarea:focus{border-color:var(--lime-d);background:#fff}
+  .fld{margin-bottom:13px}
+  .fld label{display:block;font-size:13px;font-weight:700;margin-bottom:7px;color:#3c443a}
+  .fld label i{color:#d84a35;font-style:normal}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px}
+  /* 首页 */
+  .hero{background:linear-gradient(135deg,var(--ink) 55%,#23301c);color:#fff;border-radius:20px;padding:20px;margin-bottom:14px;position:relative;overflow:hidden}
+  .hero::after{content:"";position:absolute;right:-46px;top:-46px;width:170px;height:170px;border-radius:50%;
+    background:radial-gradient(circle,rgba(155,232,21,.35),transparent 68%)}
+  .hero h2{font-size:21px;line-height:1.45;letter-spacing:.5px}
+  .hero h2 b{color:var(--lime)}
+  .hero p{font-size:12.5px;color:#c4cdb6;margin-top:7px;line-height:1.7}
+  .hero .chips{margin-top:13px;display:flex;gap:8px;flex-wrap:wrap}
+  .hero .chips span{font-size:11.5px;border:1px solid rgba(155,232,21,.55);color:#e6f5c8;padding:3px 10px;border-radius:99px}
+  .track-bar{display:flex;gap:9px;margin-bottom:14px}
+  .track-bar input{flex:1;background:#fff;box-shadow:var(--shadow);border-color:transparent}
+  .track-bar button{flex:none;border:none;background:var(--ink);color:var(--lime);font-weight:800;font-size:14.5px;
+    padding:0 20px;border-radius:12px;cursor:pointer}
+  .svc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;margin-bottom:14px}
+  .svc{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:16px 6px 13px;text-align:center;cursor:pointer;position:relative}
+  .svc:active{transform:scale(.97)}
+  .svc .ic{width:46px;height:46px;margin:0 auto 8px;border-radius:14px;background:#f0f7e0;display:flex;align-items:center;justify-content:center}
+  .svc .ic svg{width:25px;height:25px;stroke:#4c7a05;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .svc.main{background:var(--ink)}
+  .svc.main .ic{background:rgba(155,232,21,.16)}
+  .svc.main .ic svg{stroke:var(--lime)}
+  .svc.main .nm{color:#fff}
+  .svc .nm{font-size:13.5px;font-weight:800}
+  .svc .ds{font-size:10.5px;color:var(--mut);margin-top:3px}
+  .svc.main .ds{color:#aeb8a6}
+  .svc .soon{position:absolute;top:8px;right:8px;font-size:9.5px;background:#eef0ea;color:var(--mut);padding:2px 6px;border-radius:99px;font-weight:700}
+  .quick{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}
+  .quick button{border:none;cursor:pointer;background:#fff;border-radius:var(--r);box-shadow:var(--shadow);
+    padding:14px 4px;font-size:13.5px;font-weight:800;color:var(--txt);font-family:inherit}
+  .quick button span{display:block;font-size:10.5px;font-weight:400;color:var(--mut);margin-top:3px}
+  .steps{display:flex;justify-content:space-between;text-align:center;margin-top:4px}
+  .steps div{flex:1;font-size:11px;color:#4a5247;line-height:1.5}
+  .steps b{display:flex;width:30px;height:30px;margin:0 auto 6px;border-radius:50%;background:#f0f7e0;color:#4c7a05;
+    align-items:center;justify-content:center;font-size:13px}
+  /* 订单卡 */
+  .filters{display:flex;gap:8px;margin-bottom:13px}
+  .filters button{border:none;cursor:pointer;padding:7px 16px;border-radius:99px;background:#e9ebe4;font-size:13px;font-weight:700;color:#5a6156;font-family:inherit}
+  .filters button.on{background:var(--ink);color:var(--lime)}
+  .ord{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:15px 16px;margin-bottom:12px;cursor:pointer}
+  .ord .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px}
+  .ord .no{font-size:13px;font-weight:800;letter-spacing:.4px}
+  .ord .st{font-size:12px;font-weight:800;color:#4c7a05}
+  .ord .st.done{color:var(--mut)}
+  .ord .bd{font-size:13px;color:#4a5247;line-height:1.75}
+  .ord .ft{display:flex;justify-content:space-between;margin-top:9px;padding-top:10px;border-top:1px dashed var(--line);font-size:12px;color:var(--mut)}
+  .empty{text-align:center;color:var(--mut);font-size:13.5px;padding:44px 0;line-height:2}
+  /* 轨迹时间线 */
+  .tl{position:relative;margin:6px 0 2px 8px;padding-left:22px}
+  .tl::before{content:"";position:absolute;left:5px;top:8px;bottom:8px;width:2px;background:var(--line)}
+  .tl .node{position:relative;padding:7px 0}
+  .tl .node::before{content:"";position:absolute;left:-22px;top:13px;width:12px;height:12px;border-radius:50%;
+    background:#dfe3d8;border:2.5px solid #fff;box-shadow:0 0 0 1.5px var(--line)}
+  .tl .node.done::before{background:var(--lime-d)}
+  .tl .node.now::before{background:var(--lime);box-shadow:0 0 0 4px rgba(155,232,21,.3)}
+  .tl .node .nt{font-size:14px;font-weight:700;color:#9aa093}
+  .tl .node.done .nt,.tl .node.now .nt{color:var(--txt)}
+  .tl .node .nd{font-size:12px;color:var(--mut);margin-top:2px;line-height:1.6}
+  .tl .node .tm{font-size:11.5px;color:#a9aea1}
+  /* 我的 */
+  .me-hd{background:var(--ink);color:#fff;border-radius:20px;padding:20px;display:flex;gap:14px;align-items:center;margin-bottom:14px}
+  .avatar{width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,var(--lime),#5d9407);
+    display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:900;color:var(--ink);flex:none}
+  .menu{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
+  .menu button{display:flex;width:100%;align-items:center;gap:12px;border:none;background:none;cursor:pointer;
+    padding:16px;font-size:15px;font-weight:600;color:var(--txt);font-family:inherit;text-align:left}
+  .menu button+button{border-top:1px solid var(--line)}
+  .menu .arr{margin-left:auto;color:#c3c8bb;font-size:17px}
+  .menu .sub{font-size:12px;color:var(--mut);font-weight:400}
+  /* 单选/多选 chips */
+  .chipsel{display:flex;gap:9px;flex-wrap:wrap}
+  .chipsel button{border:1.5px solid var(--line);background:#fbfcfa;cursor:pointer;padding:9px 15px;border-radius:99px;
+    font-size:13.5px;font-weight:700;color:#5a6156;font-family:inherit}
+  .chipsel button.on{background:var(--ink);color:var(--lime);border-color:var(--ink)}
+  /* 试算结果 */
+  .calc-res{background:var(--ink);color:#fff;border-radius:var(--r);padding:18px;margin-bottom:14px}
+  .calc-res .price{font-size:34px;font-weight:900;color:var(--lime);line-height:1.15}
+  .calc-res .lines{font-size:12.5px;color:#c4cdb6;line-height:1.9;margin-top:8px}
+  /* 成功页 */
+  .ok-ic{width:74px;height:74px;margin:26px auto 14px;border-radius:50%;background:#eef7dc;display:flex;align-items:center;justify-content:center}
+  .ok-ic svg{width:38px;height:38px;stroke:#4c7a05;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+  .kv{display:flex;justify-content:space-between;font-size:13.5px;padding:8px 0;border-bottom:1px dashed var(--line)}
+  .kv:last-child{border-bottom:none}
+  .kv span{color:var(--mut)} .kv b{font-weight:700;text-align:right}
+  .addr-box{background:#f7faec;border:1.5px dashed #c4dd96;border-radius:14px;padding:14px;font-size:13.5px;line-height:1.85}
+  /* 底部 tab */
+  .tabbar{flex:none;background:#fff;border-top:1px solid var(--line);display:flex;padding:8px 6px calc(8px + env(safe-area-inset-bottom))}
+  .tabbar button{flex:1;border:none;background:none;cursor:pointer;font-family:inherit;color:#9aa093;font-size:11px;font-weight:700;padding:3px 0}
+  .tabbar button svg{width:24px;height:24px;display:block;margin:0 auto 3px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .tabbar button.on{color:var(--ink)}
+  .tabbar button.on svg{stroke:var(--lime-d)}
+  /* toast */
+  .toast{position:absolute;left:50%;bottom:96px;transform:translateX(-50%) translateY(14px);background:rgba(16,20,24,.92);
+    color:#fff;font-size:13.5px;padding:11px 20px;border-radius:99px;opacity:0;pointer-events:none;transition:.22s;z-index:50;white-space:nowrap}
+  .toast.show{opacity:1;transform:translateX(-50%)}
+  .faq-q{font-size:14.5px;font-weight:800;padding:13px 0 5px}
+  .faq-a{font-size:13.5px;color:#4a5247;line-height:1.8;padding-bottom:13px;border-bottom:1px dashed var(--line)}
+  .faq-a:last-child{border-bottom:none}
+  /* 仓库端 */
+  .wh-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+  .wh-tile{background:var(--ink);color:#fff;border-radius:14px;padding:13px 4px;text-align:center}
+  .wh-tile b{display:block;font-size:22px;color:var(--lime);line-height:1.2}
+  .wh-tile span{font-size:11px;color:#c4cdb6}
+  .wh-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+  .wh-grid button{border:none;cursor:pointer;background:#fff;border-radius:var(--r);box-shadow:var(--shadow);
+    padding:18px 6px;font-size:15px;font-weight:800;color:var(--txt);font-family:inherit}
+  .wh-grid button span{display:block;font-size:11px;font-weight:400;color:var(--mut);margin-top:4px}
+  .wh-grid button:active{transform:scale(.97)}
+  .wh-item{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:14px 16px;margin-bottom:11px;
+    display:flex;align-items:center;gap:12px}
+  .wh-item .inf{flex:1;font-size:13px;line-height:1.7;color:#4a5247}
+  .wh-item .inf b{color:var(--txt);font-size:13.5px}
+  .wh-item .act{flex:none;border:none;cursor:pointer;background:var(--lime);color:var(--ink);font-weight:800;
+    font-size:13.5px;padding:10px 16px;border-radius:11px;font-family:inherit}
+  .wh-item input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:#79b80e}
+  .photo-btn{display:flex;align-items:center;justify-content:center;border:1.5px dashed #c4dd96;background:#f7faec;
+    border-radius:12px;padding:16px;font-size:14px;font-weight:700;color:#4c7a05;cursor:pointer}
+  .photo-prev{width:100%;border-radius:12px;margin-top:10px}
+  .post{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:15px 16px;margin-bottom:12px}
+  .post .ph{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+  .post .pa{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--lime),#5d9407);
+    display:flex;align-items:center;justify-content:center;font-weight:900;color:var(--ink);font-size:15px;flex:none}
+  .post .pn{font-size:13.5px;font-weight:800}
+  .post .pt{font-size:11px;color:var(--mut)}
+  .post .pb{font-size:14px;line-height:1.75;color:#333a31}
+  .post img{width:100%;border-radius:12px;margin-top:10px}
+  .exc-flag{display:inline-block;font-size:11px;font-weight:800;color:#b3372a;background:#fdecea;padding:2px 8px;border-radius:99px}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="side">
+    <h1>迹件 · Ван-Трек<br><b>小程序平台框架原型</b></h1>
+    <p>平台大体框架先立起来：首页是服务宫格，中俄集运模块先行跑通（试算 → 下单 → 查件 → 订单），其余服务占位，后续逐个接入。</p>
+    <ul>
+      <li>品牌色：墨黑 #101418 + 青柠 #9BE815</li>
+      <li>价格 / 仓址 / 客服微信：占位待填</li>
+      <li>页面结构按微信小程序设计，可直接迁移</li>
+    </ul>
+  </div>
+  <div class="phone">
+    <div class="topbar" id="topbar">
+      <button class="back" onclick="goBack()">‹</button>
+      <svg class="logo-mark" viewBox="0 0 48 48"><path d="M7 9 L20 39 L31 15" stroke="#9BE815" stroke-width="5.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M31 15 L38 9" stroke="#9BE815" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="0.1 8"/><circle cx="41.5" cy="7.5" r="4" fill="#9BE815"/></svg>
+      <div class="brand-block">
+        <div class="brand-name">迹件</div>
+        <div class="brand-sub">ВАН-ТРЕК · 件件有迹 步步可查</div>
+      </div>
+      <div class="top-title" id="topTitle"></div>
+      <div class="sp"></div>
+      <div class="city">莫斯科</div>
+    </div>
+    <div class="views" id="views">
+      <!-- ============ 首页 ============ -->
+      <section class="view on" id="v-home">
+        <div class="hero">
+          <h2>中俄集运，<b>明码标价</b><br>每一件都有迹可查</h2>
+          <p>国内寄出 → 陆运到莫斯科仓 → 自提或派送到门<br>下单、称重、出账、发运、到仓，节点全程可查</p>
+          <div class="chips"><span>明码标价</span><span>节点可查</span><span>莫斯科仓自提 / 派送</span></div>
+        </div>
+        <div class="track-bar">
+          <input id="homeTrackInput" placeholder="输入运单号查包裹，如 JJ202611280001">
+          <button onclick="trackFromHome()">查件</button>
+        </div>
+        <div class="sec-t">全部服务</div>
+        <div class="svc-grid" id="svcGrid"></div>
+        <div class="sec-t">中俄集运 · 快捷入口</div>
+        <div class="quick" style="margin-bottom:14px">
+          <button onclick="nav('calc','运费试算')">运费试算<span>先算再寄</span></button>
+          <button onclick="nav('order','在线下单')">在线下单<span>生成运单号</span></button>
+          <button onclick="nav('track','查包裹')">查包裹<span>节点全程可查</span></button>
+        </div>
+        <div class="card">
+          <div class="sec-t" style="margin-top:0">集运流程</div>
+          <div class="steps">
+            <div><b>1</b>在线下单<br>生成运单号</div>
+            <div><b>2</b>寄到国内仓<br>写上运单号</div>
+            <div><b>3</b>称重出账<br>确认后付款</div>
+            <div><b>4</b>陆运在途<br>节点可查</div>
+            <div><b>5</b>莫斯科仓<br>自提 / 派送</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="sec-t" style="margin-top:0">公告</div>
+          <p class="mut" id="noticeText">陆运运价随线路行情浮动，试算结果为预估价，正式运费以国内仓称重出账、客服确认为准。时效与截单时间以客服通知为准。</p>
+        </div>
+        <div class="sec-t">客户晒单</div>
+        <div id="postFeed"></div>
+        <button class="btn ghost" onclick="openPost()">＋ 发晒单（文字 / 图片）</button>
+        <p class="mut" style="margin-top:10px;text-align:center">晒单经客服审核后展示 · 视频晒单后续开放</p>
+      </section>
+
+      <!-- ============ 订单 ============ -->
+      <section class="view" id="v-orders">
+        <div class="sec-t">我的订单</div>
+        <div class="filters" id="ordFilters">
+          <button class="on" data-f="all" onclick="filterOrders('all',this)">全部</button>
+          <button data-f="doing" onclick="filterOrders('doing',this)">进行中</button>
+          <button data-f="done" onclick="filterOrders('done',this)">已完成</button>
+        </div>
+        <div id="orderList"></div>
+      </section>
+
+      <!-- ============ 我的 ============ -->
+      <section class="view" id="v-me">
+        <div class="me-hd">
+          <div class="avatar">迹</div>
+          <div>
+            <div style="font-size:17px;font-weight:800">微信用户</div>
+            <div style="font-size:12px;color:#aeb8a6;margin-top:3px">正式版将通过微信授权登录显示昵称头像</div>
+          </div>
+        </div>
+        <div class="menu">
+          <button onclick="nav('address','我的地址')">我的地址 <span class="sub">寄件 / 收件地址簿</span><span class="arr">›</span></button>
+          <button onclick="nav('service','联系客服')">联系客服 <span class="sub">报价 · 售后 · 异常件</span><span class="arr">›</span></button>
+          <button onclick="nav('faq','常见问题')">常见问题<span class="arr">›</span></button>
+          <button onclick="nav('about','关于迹件')">关于迹件 / Ван-Трек<span class="arr">›</span></button>
+          <button onclick="openWh()">仓库端录入 <span class="sub">员工模式演示 · 正式版白名单进入</span><span class="arr">›</span></button>
+        </div>
+        <p class="mut" style="text-align:center;margin-top:18px">迹件 · Ван-Трек 平台框架原型 v0.1<br>中俄集运先行，其余服务陆续上线</p>
+      </section>
+
+      <!-- ============ 运费试算 ============ -->
+      <section class="view" id="v-calc">
+        <div class="card">
+          <div class="fld"><label>货物类型</label>
+            <div class="chipsel" id="calcType">
+              <button class="on" data-v="普货" data-rate="30">普货</button>
+              <button data-v="敏感货" data-rate="45">敏感货</button>
+            </div>
+            <p class="mut" style="margin-top:8px">普货：衣物、鞋包、日用品等；敏感货：食品、化妆品、带电产品等，最终分类以客服确认为准。</p>
+          </div>
+          <div class="fld"><label>重量（kg）<i>*</i></label><input id="calcWeight" type="number" inputmode="decimal" placeholder="如 3.5"></div>
+          <div class="fld"><label>包裹尺寸（cm，可选）</label>
+            <div class="row3">
+              <input id="calcL" type="number" inputmode="decimal" placeholder="长">
+              <input id="calcW" type="number" inputmode="decimal" placeholder="宽">
+              <input id="calcH" type="number" inputmode="decimal" placeholder="高">
+            </div>
+            <p class="mut" style="margin-top:8px">体积重 = 长×宽×高 ÷ 6000，与实重取大者计费。</p>
+          </div>
+          <button class="btn" onclick="doCalc()">立即试算</button>
+        </div>
+        <div id="calcResult"></div>
+        <p class="mut">示例价目（占位）：普货 ¥30/kg、敏感货 ¥45/kg。陆运运价随线路行情浮动，正式运费以国内仓称重出账、客服确认为准。</p>
+      </section>
+
+      <!-- ============ 在线下单 ============ -->
+      <section class="view" id="v-order">
+        <div class="card">
+          <div class="sec-t" style="margin-top:0">收货方式（莫斯科）</div>
+          <div class="chipsel" id="ordMethod">
+            <button class="on" data-v="莫斯科仓自提">莫斯科仓自提</button>
+            <button data-v="派送到门">派送到门</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="sec-t" style="margin-top:0">寄件人（国内）</div>
+          <div class="row2">
+            <div class="fld"><label>姓名<i>*</i></label><input id="sName" placeholder="寄件人姓名"></div>
+            <div class="fld"><label>手机号<i>*</i></label><input id="sPhone" inputmode="tel" placeholder="国内手机号"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="sec-t" style="margin-top:0">收件人（俄罗斯）</div>
+          <div class="row2">
+            <div class="fld"><label>姓名<i>*</i></label><input id="rName" placeholder="收件人姓名"></div>
+            <div class="fld"><label>电话<i>*</i></label><input id="rPhone" inputmode="tel" placeholder="+7 ..."></div>
+          </div>
+          <div class="fld" id="rAddrWrap" style="display:none"><label>派送地址<i>*</i></label>
+            <textarea id="rAddr" rows="2" placeholder="莫斯科派送地址（俄文或中文均可）"></textarea></div>
+        </div>
+        <div class="card">
+          <div class="sec-t" style="margin-top:0">货物信息</div>
+          <div class="fld"><label>货物类别</label>
+            <div class="chipsel" id="ordCat">
+              <button class="on" data-v="衣物鞋包">衣物鞋包</button>
+              <button data-v="食品">食品</button>
+              <button data-v="日用品">日用品</button>
+              <button data-v="电子产品">电子产品</button>
+              <button data-v="其他">其他</button>
+            </div>
+          </div>
+          <div class="row2">
+            <div class="fld"><label>预估重量（kg）<i>*</i></label><input id="ordWeight" type="number" inputmode="decimal" placeholder="如 3.5"></div>
+            <div class="fld"><label>件数<i>*</i></label><input id="ordCount" type="number" inputmode="numeric" value="1"></div>
+          </div>
+          <div class="fld"><label>国内快递单号（选填）</label><input id="ordCourier" placeholder="寄往国内仓的快递单号，仓库扫面单自动匹配"></div>
+          <div class="fld"><label>备注</label><textarea id="ordNote" rows="2" placeholder="物品清单、特殊说明（选填）"></textarea></div>
+        </div>
+        <button class="btn" onclick="submitOrder()">提交订单，生成运单号</button>
+        <p class="mut" style="margin-top:12px;text-align:center">提交后把包裹寄到国内仓并写上运单号；<br>称重出账后客服会联系确认运费。</p>
+      </section>
+
+      <!-- ============ 下单成功 ============ -->
+      <section class="view" id="v-success">
+        <div class="ok-ic"><svg viewBox="0 0 24 24"><path d="M4 12.5 L9.5 18 L20 6.5"/></svg></div>
+        <h3 style="text-align:center;font-size:19px;margin-bottom:6px">下单成功</h3>
+        <p class="mut" style="text-align:center;margin-bottom:16px">运单号 <b id="okNo" style="color:var(--txt);font-size:16px"></b><br>请把运单号写在包裹外箱上，再寄往国内仓</p>
+        <div class="addr-box" style="margin-bottom:14px">
+          <b>国内仓收货地址</b>（占位，待填）<br>
+          收件人：迹件集运仓（运单号）<br>
+          地址：＿＿＿＿＿＿＿＿＿＿＿＿<br>
+          电话：＿＿＿＿＿＿＿＿＿
+        </div>
+        <div class="card">
+          <div class="sec-t" style="margin-top:0">接下来</div>
+          <p class="mut" style="font-size:13.5px">1. 国内寄出后，在「查包裹」里用运单号看节点；<br>
+          2. 国内仓收货、称重出账后，客服联系确认运费；<br>
+          3. 付款后安排装车发运，到莫斯科仓后通知自提 / 派送。</p>
+        </div>
+        <button class="btn" onclick="nav('track','查包裹')">查看包裹节点</button>
+        <button class="btn ghost" style="margin-top:10px" onclick="switchTab('orders')">去我的订单</button>
+      </section>
+
+      <!-- ============ 查包裹 ============ -->
+      <section class="view" id="v-track">
+        <div class="track-bar">
+          <input id="trackInput" placeholder="输入运单号">
+          <button onclick="doTrack()">查询</button>
+        </div>
+        <p class="mut" style="margin-bottom:14px">演示单号（点一下试查）：
+          <a href="javascript:void(0)" onclick="demoTrack('JJ202611280001')" style="color:#4c7a05;font-weight:700">JJ202611280001</a> ·
+          <a href="javascript:void(0)" onclick="demoTrack('JJ202611150002')" style="color:#4c7a05;font-weight:700">JJ202611150002</a>
+        </p>
+        <div id="trackResult"></div>
+      </section>
+
+      <!-- ============ 订单详情 ============ -->
+      <section class="view" id="v-detail"><div id="detailBody"></div></section>
+
+      <!-- ============ 服务筹备中 ============ -->
+      <section class="view" id="v-soon">
+        <div class="card" style="text-align:center;padding:38px 22px">
+          <div class="ok-ic" style="margin-top:0"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5 V12 L15 14"/></svg></div>
+          <h3 id="soonName" style="font-size:18px;margin-bottom:8px"></h3>
+          <p class="mut" id="soonDesc" style="font-size:13.5px;margin-bottom:20px"></p>
+          <button class="btn" onclick="toast('已登记，上线后第一时间通知你（演示）')">上线通知我</button>
+          <button class="btn ghost" style="margin-top:10px" onclick="nav('service','联系客服')">先找客服问问</button>
+        </div>
+      </section>
+
+      <!-- ============ 我的地址 ============ -->
+      <section class="view" id="v-address">
+        <div id="addrList"></div>
+        <button class="btn ghost" onclick="toast('框架原型：正式版支持新增/编辑地址')">+ 新增地址</button>
+      </section>
+
+      <!-- ============ 联系客服 ============ -->
+      <section class="view" id="v-service">
+        <div class="card" style="text-align:center;padding:30px 20px">
+          <div class="avatar" style="margin:0 auto 14px">迹</div>
+          <h3 style="font-size:17px;margin-bottom:6px">迹件客服</h3>
+          <p class="mut" style="margin-bottom:18px">报价确认、异常件、售后问题<br>工作时间：＿＿＿＿（待填）</p>
+          <div class="addr-box" style="margin-bottom:16px">客服微信：<b id="csWechat">（待填）</b></div>
+          <button class="btn" onclick="toast('框架原型：正式版一键复制客服微信 / 跳转微信客服')">复制客服微信</button>
+        </div>
+      </section>
+
+      <!-- ============ 常见问题 ============ -->
+      <section class="view" id="v-faq">
+        <div class="card">
+          <div class="faq-q">运费怎么算？</div>
+          <div class="faq-a">按计费重收费：实重与体积重（长×宽×高÷6000）取大者。陆运运价随线路行情浮动，试算为预估价，正式运费以国内仓称重出账、客服确认为准。</div>
+          <div class="faq-q">多久能到莫斯科？</div>
+          <div class="faq-a">陆运时效受线路与口岸情况影响，参考时效以客服通知为准（占位，待填）。每个节点都会在「查包裹」里更新，件件有迹、步步可查。</div>
+          <div class="faq-q">哪些东西不能寄？</div>
+          <div class="faq-a">违禁品、危险品等不可寄运；食品、化妆品、带电产品等敏感货请先咨询客服确认再下单（占位，待填禁寄清单）。</div>
+          <div class="faq-q">到莫斯科后怎么取？</div>
+          <div class="faq-a">可到莫斯科仓自提，也可选择派送到门（下单时选）。到仓后客服会通知，凭运单号和电话取件。</div>
+          <div class="faq-q">包裹丢了或损坏怎么办？</div>
+          <div class="faq-a">先联系客服登记核查，处理口径以客服确认为准（占位，待协议条款定稿后写明）。</div>
+        </div>
+      </section>
+
+      <!-- ============ 关于 ============ -->
+      <section class="view" id="v-about">
+        <div class="card">
+          <div class="sec-t" style="margin-top:0">迹件 · Ван-Трек</div>
+          <p class="mut" style="font-size:13.5px">面向在俄中国留学生和年轻华人的生活服务品牌。<br><br>
+          先从中俄集运做起——明码标价、节点可查；莫斯科本地配送、接机、搬家、住房等服务将陆续上线，一个小程序解决在俄生活的大小事。<br><br>
+          件件有迹，步步可查。</p>
+        </div>
+      </section>
+
+      <!-- ============ 生活服务（聚合页） ============ -->
+      <section class="view" id="v-life">
+        <p class="mut" style="margin-bottom:14px;font-size:13.5px">在俄生活需要的服务，陆续上线中。点「上线通知我」登记，哪个先开先通知你。</p>
+        <div id="lifeList"></div>
+      </section>
+
+      <!-- ============ 发晒单 ============ -->
+      <section class="view" id="v-post">
+        <div class="card">
+          <div class="sec-t" style="margin-top:0">发晒单</div>
+          <div class="fld"><label>关联订单（选填）</label><select id="postOrder"></select></div>
+          <div class="fld"><label>想说的话<i>*</i></label><textarea id="postText" rows="4" placeholder="比如：包裹到了，称重照片清清楚楚，21 天到莫斯科，比预期快"></textarea></div>
+          <div class="fld"><label>图片（选填）</label>
+            <label class="photo-btn">＋ 上传图片<input type="file" accept="image/*" style="display:none" onchange="whPhoto(this,'postPrev')"></label>
+            <img id="postPrev" class="photo-prev" style="display:none"></div>
+          <p class="mut">提交后经客服审核展示在首页。视频晒单后续开放。</p>
+        </div>
+        <button class="btn" onclick="submitPost()">提交晒单</button>
+      </section>
+
+      <!-- ============ 仓库端（员工模式演示） ============ -->
+      <section class="view" id="v-wh">
+        <div class="wh-tiles" id="whCounts"></div>
+        <div class="sec-t">国内仓 · 录入操作</div>
+        <div class="wh-grid">
+          <button onclick="whOpen('receive')">收货登记<span>扫码 / 输单号确认到仓</span></button>
+          <button onclick="whOpen('weigh')">称重出账<span>录公斤数 · 拍上秤照</span></button>
+          <button onclick="whOpen('load')">装车发运<span>整批扫码 · 一键发车</span></button>
+          <button onclick="whOpen('node')">更新位置<span>货物到哪里了</span></button>
+          <button onclick="whOpen('exception')">异常上报<span>破损 / 违禁 / 超重</span></button>
+          <button onclick="whOpen('unclaimed')">无主件登记<span>匹配不到订单的包裹</span></button>
+        </div>
+        <p class="mut" style="margin-top:16px">演示说明：正式版只有白名单员工账号能进仓库端；合作方员工界面不显示零售运费和收件人信息。录入后客户那边立刻看到节点更新。</p>
+      </section>
+      <section class="view" id="v-wh-list"><div id="whListBody"></div></section>
+      <section class="view" id="v-wh-form"><div id="whFormBody"></div></section>
+    </div>
+
+    <nav class="tabbar">
+      <button id="tab-home" class="on" onclick="switchTab('home')">
+        <svg viewBox="0 0 24 24"><path d="M4 11 L12 4 L20 11"/><path d="M6 9.5 V20 H18 V9.5"/></svg>首页</button>
+      <button id="tab-orders" onclick="switchTab('orders')">
+        <svg viewBox="0 0 24 24"><path d="M4 8 L12 4 L20 8 V16 L12 20 L4 16 Z"/><path d="M4 8 L12 12 L20 8"/><path d="M12 12 V20"/></svg>订单</button>
+      <button id="tab-me" onclick="switchTab('me')">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M5 20 C6.5 16.5 9 15 12 15 C15 15 17.5 16.5 19 20"/></svg>我的</button>
+    </nav>
+    <div class="toast" id="toast"></div>
+  </div>
+</div>
+<script>
+/* ================= 平台服务注册表 =================
+   框架核心：每个服务 = 一个入口 + 一组页面 + 一种订单类型。
+   新服务上线时，在这里把 soon 改为 false 并接上对应页面即可，首页宫格自动更新。 */
+const SERVICES = [
+  {id:'logistics', name:'中俄集运', desc:'国内 → 莫斯科', main:true, soon:false,
+   icon:'<path d="M3 8 L12 3.5 L21 8 V16 L12 20.5 L3 16 Z"/><path d="M3 8 L12 12.5 L21 8"/><path d="M12 12.5 V20.5"/>'},
+  {id:'delivery', name:'本地配送', desc:'莫斯科同城', soon:true,
+   icon:'<path d="M3 16 V7 H14 V16"/><path d="M14 10 H18 L21 13 V16"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/><path d="M3 18 H5.2 M8.8 18 H15.2 M18.8 18 H21"/>',
+   soonDesc:'莫斯科同城取送：集运到仓后派送到门、同城文件小件快送。集运跑顺后第一批上线。'},
+  {id:'life', name:'生活服务', desc:'接机 · 搬家 · 住房', soon:false,
+   icon:'<path d="M12 3.5 L13.8 9 L19.5 9.3 L15.2 12.8 L16.6 18.5 L12 15.3 L7.4 18.5 L8.8 12.8 L4.5 9.3 L10.2 9 Z"/>'},
+];
+/* 生活服务聚合页里的子服务（筹备中，登记需求） */
+const LIFE_SERVICES = [
+  {name:'接机', desc:'三大机场接送，中文司机举牌接人'},
+  {name:'搬家', desc:'宿舍、公寓搬运，打包车辆一条龙'},
+  {name:'住房', desc:'租房信息与带看协助，避开黑中介'},
+  {name:'办卡 / 办手续陪同', desc:'银行卡、电话卡等陪同办理'},
+  {name:'翻译陪同', desc:'就医、办事、看房中文陪同翻译'},
+  {name:'代买代办', desc:'莫斯科本地代买、代取、代办'},
+];
+
+/* 物流节点定义（品牌承诺「节点可查」的骨架） */
+const NODES = ['已下单','国内仓已收货','称重出账','已出库 · 陆运在途','到达莫斯科仓','派送中 / 待自提','已签收'];
+
+/* ================= 演示数据 ================= */
+const SEED = [
+  {no:'JJ202611280001', type:'中俄集运', cat:'衣物鞋包', weight:3.2, count:1, method:'莫斯科仓自提', stage:5,
+   sender:'王小明', receiver:'王明', rPhone:'+7 900 000-00-01', created:'2026-11-28 14:20', fee:'¥96（已确认）',
+   nodes:[['2026-11-28 14:20','订单已生成，等待寄往国内仓','已下单'],
+          ['2026-11-30 10:05','国内仓已收货，包裹完好','国内仓已收货'],
+          ['2026-11-30 15:40','称重 3.2kg，运费 ¥96 已确认','称重出账'],
+          ['2026-12-02 08:30','已装车发运，陆运在途','已出库 · 陆运在途'],
+          ['2026-12-19 09:15','到达莫斯科仓，等待通知自提','到达莫斯科仓']]},
+  {no:'JJ202611150002', type:'中俄集运', cat:'食品', weight:5.6, count:2, method:'派送到门', stage:7,
+   sender:'李华', receiver:'王明', rPhone:'+7 900 000-00-01', created:'2026-11-15 11:02', fee:'¥252（已确认）',
+   nodes:[['2026-11-15 11:02','订单已生成，等待寄往国内仓','已下单'],
+          ['2026-11-17 09:48','国内仓已收货，包裹完好','国内仓已收货'],
+          ['2026-11-17 16:20','称重 5.6kg，运费 ¥252 已确认','称重出账'],
+          ['2026-11-19 07:10','已装车发运，陆运在途','已出库 · 陆运在途'],
+          ['2026-12-05 08:40','到达莫斯科仓','到达莫斯科仓'],
+          ['2026-12-06 15:26','派送中','派送中 / 待自提'],
+          ['2026-12-06 17:02','已签收','已签收']]},
+  {no:'JJ202612190003', type:'中俄集运', cat:'日用品', weight:2.0, count:1, method:'莫斯科仓自提', stage:1,
+   sender:'张伟', receiver:'王明', rPhone:'+7 900 000-00-01', created:'2026-12-19 21:37', fee:'待称重出账',
+   nodes:[['2026-12-19 21:37','订单已生成，等待寄往国内仓','已下单']]},
+  {no:'JJ202612200004', type:'中俄集运', cat:'衣物鞋包', weight:4.1, count:1, method:'派送到门', stage:2,
+   sender:'刘洋', receiver:'王明', rPhone:'+7 900 000-00-01', created:'2026-12-20 10:12', fee:'待称重出账',
+   nodes:[['2026-12-20 10:12','订单已生成，等待寄往国内仓','已下单'],
+          ['2026-12-22 09:30','国内仓已收货，包裹完好','国内仓已收货']]},
+];
+const LS_KEY = 'jijian_orders_v2';
+function loadOrders(){
+  try{ const s = localStorage.getItem(LS_KEY); if(s) return JSON.parse(s); }catch(e){}
+  return JSON.parse(JSON.stringify(SEED));
+}
+function saveOrders(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(ORDERS)); }catch(e){} }
+let ORDERS = loadOrders();
+
+/* ================= 导航 ================= */
+let stack = ['home'];           // 页面栈：tab 页为栈底
+const TABS = ['home','orders','me'];
+function show(id){
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on', v.id==='v-'+id));
+  document.getElementById('views').scrollTop = 0;
+  const isTab = TABS.includes(id);
+  document.getElementById('topbar').classList.toggle('sub', !isTab);
+  TABS.forEach(t=>document.getElementById('tab-'+t).classList.toggle('on', t===id || (!isTab && t===stack[0])));
+}
+function switchTab(id){ stack=[id]; show(id); if(id==='orders') renderOrders(currentFilter); }
+function nav(id, title){
+  stack.push(id);
+  document.getElementById('topTitle').textContent = title || '';
+  show(id);
+}
+function goBack(){
+  if(stack.length>1){ stack.pop(); const id=stack[stack.length-1];
+    if(TABS.includes(id)){ show(id); if(id==='orders') renderOrders(currentFilter); }
+    else show(id);
+  }
+}
+function toast(msg){
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2100);
+}
+
+/* ================= 首页服务宫格 ================= */
+function renderServices(){
+  document.getElementById('svcGrid').innerHTML = SERVICES.map(s=>`
+    <div class="svc ${s.main?'main':''}" onclick="openService('${s.id}')">
+      ${s.soon?'<span class="soon">筹备中</span>':''}
+      <div class="ic"><svg viewBox="0 0 24 24">${s.icon}</svg></div>
+      <div class="nm">${s.name}</div><div class="ds">${s.desc}</div>
+    </div>`).join('');
+}
+function openService(id){
+  const s = SERVICES.find(x=>x.id===id);
+  if(id==='logistics'){ nav('order','中俄集运 · 在线下单'); return; }
+  if(id==='life'){ renderLife(); nav('life','生活服务'); return; }
+  document.getElementById('soonName').textContent = s.name + ' · 筹备中';
+  document.getElementById('soonDesc').textContent = s.soonDesc || '';
+  nav('soon', s.name);
+}
+
+/* ================= chips 单选 ================= */
+function chipGroup(id, onChange){
+  const box=document.getElementById(id);
+  box.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    box.querySelectorAll('button').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on'); if(onChange) onChange(b);
+  });
+  return ()=>box.querySelector('button.on');
+}
+const getCalcType = chipGroup('calcType');
+const getOrdCat   = chipGroup('ordCat');
+const getMethod   = chipGroup('ordMethod', b=>{
+  document.getElementById('rAddrWrap').style.display = b.dataset.v==='派送到门' ? 'block' : 'none';
+});
+
+/* ================= 运费试算 ================= */
+function doCalc(){
+  const w = parseFloat(document.getElementById('calcWeight').value);
+  if(!w || w<=0){ toast('请先填写重量'); return; }
+  const L=parseFloat(document.getElementById('calcL').value)||0,
+        W=parseFloat(document.getElementById('calcW').value)||0,
+        H=parseFloat(document.getElementById('calcH').value)||0;
+  const volW = (L&&W&&H) ? L*W*H/6000 : 0;
+  const billW = Math.max(w, volW);
+  const t = getCalcType(), rate = parseFloat(t.dataset.rate);
+  const fee = Math.ceil(billW*rate);
+  document.getElementById('calcResult').innerHTML = `
+    <div class="calc-res">
+      <div style="font-size:13px;color:#c4cdb6">预估运费 · ${t.dataset.v}</div>
+      <div class="price">¥${fee}</div>
+      <div class="lines">
+        实重 ${w}kg${volW?` · 体积重 ${volW.toFixed(2)}kg`:''} · 计费重 ${billW.toFixed(2)}kg<br>
+        示例单价 ¥${rate}/kg · 陆运运价随线路行情浮动<br>
+        正式运费以国内仓称重出账、客服确认为准
+      </div>
+    </div>
+    <button class="btn" onclick="nav('order','在线下单')">按这个重量下单</button>`;
+  document.getElementById('ordWeight').value = w;
+}
+
+/* ================= 下单 ================= */
+function nowStr(){
+  const d=new Date(), p=n=>String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function submitOrder(){
+  const g=id=>document.getElementById(id).value.trim();
+  const method=getMethod().dataset.v;
+  if(!g('sName')||!g('sPhone')){ toast('请填写寄件人姓名和手机号'); return; }
+  if(!g('rName')||!g('rPhone')){ toast('请填写收件人姓名和电话'); return; }
+  if(method==='派送到门' && !g('rAddr')){ toast('派送到门需要填写地址'); return; }
+  const w=parseFloat(g('ordWeight')), c=parseInt(g('ordCount'))||1;
+  if(!w||w<=0){ toast('请填写预估重量'); return; }
+  const d=new Date(), p=n=>String(n).padStart(2,'0');
+  const no='JJ'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+String(Math.floor(1000+Math.random()*9000));
+  ORDERS.unshift({no, type:'中俄集运', cat:getOrdCat().dataset.v, weight:w, count:c, method, stage:1,
+    sender:g('sName'), receiver:g('rName'), rPhone:g('rPhone'), addr:g('rAddr'),
+    courier:g('ordCourier'), note:g('ordNote'), created:nowStr(), fee:'待称重出账',
+    nodes:[[nowStr(),'订单已生成，等待寄往国内仓','已下单']]});
+  saveOrders();
+  document.getElementById('okNo').textContent=no;
+  document.getElementById('trackInput').value=no;
+  stack=[stack[0]]; nav('success','下单成功');
+}
+
+/* ================= 查包裹 ================= */
+function stageOf(o){ return o.stage || o.nodes.length; }
+function timelineHTML(order){
+  let s='<div class="tl">';
+  order.nodes.forEach((rec,i)=>{
+    const cls=i<order.nodes.length-1?'done':'now';
+    s+=`<div class="node ${cls}"><div class="nt">${rec[2]||''}</div><div class="nd">${rec[1]}</div><div class="tm">${rec[0]}</div></div>`;
+  });
+  for(let i=stageOf(order);i<NODES.length;i++) s+=`<div class="node"><div class="nt">${NODES[i]}</div></div>`;
+  return s+'</div>';
+}
+function orderCardHTML(o){
+  const st=o.nodes[o.nodes.length-1][2]||NODES[stageOf(o)-1], done=stageOf(o)>=NODES.length;
+  return `<div class="ord" onclick="openDetail('${o.no}')">
+    <div class="hd"><span class="no">${o.no}</span><span class="st ${done?'done':''}">${st}</span></div>
+    <div class="bd">${o.type} · ${o.cat} · ${o.weight}kg · ${o.count}件<br>${o.sender} → ${o.receiver}（${o.method}）</div>
+    <div class="ft"><span>${o.created}</span><span>运费：${o.fee}</span></div></div>`;
+}
+function doTrack(){
+  const no=document.getElementById('trackInput').value.trim().toUpperCase();
+  if(!no){ toast('请输入运单号'); return; }
+  const o=ORDERS.find(x=>x.no===no);
+  const box=document.getElementById('trackResult');
+  if(!o){ box.innerHTML=`<div class="card"><p class="mut" style="font-size:14px">没有查到运单号 <b>${no}</b>。<br>请核对单号，或联系客服确认是否已录入系统。</p></div>`; return; }
+  box.innerHTML = orderCardHTML(o) + `<div class="card"><div class="sec-t" style="margin-top:0">物流节点</div>${timelineHTML(o)}</div>`;
+}
+function demoTrack(no){ document.getElementById('trackInput').value=no; doTrack(); }
+function trackFromHome(){
+  const v=document.getElementById('homeTrackInput').value.trim();
+  nav('track','查包裹');
+  if(v){ document.getElementById('trackInput').value=v; doTrack(); }
+}
+
+/* ================= 订单列表 / 详情 ================= */
+let currentFilter='all';
+function renderOrders(f){
+  currentFilter=f;
+  const list=ORDERS.filter(o=>{
+    const done=stageOf(o)>=NODES.length;
+    return f==='all' || (f==='done'?done:!done);
+  });
+  document.getElementById('orderList').innerHTML = list.length
+    ? list.map(orderCardHTML).join('')
+    : '<div class="empty">暂无订单<br><button class="btn" style="width:auto;padding:11px 30px;margin-top:8px" onclick="nav(\'order\',\'在线下单\')">去下第一单</button></div>';
+}
+function filterOrders(f,btn){
+  document.querySelectorAll('#ordFilters button').forEach(b=>b.classList.toggle('on',b===btn));
+  renderOrders(f);
+}
+function openDetail(no){
+  const o=ORDERS.find(x=>x.no===no); if(!o) return;
+  document.getElementById('detailBody').innerHTML = `
+    ${orderCardHTML(o)}
+    <div class="card"><div class="sec-t" style="margin-top:0">物流节点</div>${timelineHTML(o)}</div>
+    <div class="card"><div class="sec-t" style="margin-top:0">订单信息</div>
+      <div class="kv"><span>服务</span><b>${o.type}</b></div>
+      <div class="kv"><span>货物</span><b>${o.cat} · ${o.weight}kg · ${o.count}件</b></div>
+      <div class="kv"><span>寄件人</span><b>${o.sender}</b></div>
+      <div class="kv"><span>收件人</span><b>${o.receiver} ${o.rPhone||''}</b></div>
+      <div class="kv"><span>收货方式</span><b>${o.method}</b></div>
+      ${o.addr?`<div class="kv"><span>派送地址</span><b>${o.addr}</b></div>`:''}
+      ${o.note?`<div class="kv"><span>备注</span><b>${o.note}</b></div>`:''}
+      <div class="kv"><span>运费</span><b>${o.fee}</b></div>
+      <div class="kv"><span>下单时间</span><b>${o.created}</b></div>
+    </div>
+    ${o.weighPhoto?`<div class="card"><div class="sec-t" style="margin-top:0">仓库称重照片</div><img src="${o.weighPhoto}" style="width:100%;border-radius:12px"></div>`:''}
+    ${o.exception?`<div class="card"><span class="exc-flag">异常件</span><p class="mut" style="margin-top:8px;font-size:13.5px">${o.exception}，客服已收到通知，正在处理。</p></div>`:''}
+    <button class="btn ghost" onclick="nav('service','联系客服')">联系客服问这单</button>`;
+  nav('detail','订单详情');
+}
+
+/* ================= 地址簿（演示） ================= */
+function renderAddresses(){
+  document.getElementById('addrList').innerHTML = `
+    <div class="card"><span class="tag">收件</span>
+      <div style="font-size:15px;font-weight:800;margin:8px 0 3px">王明 <span style="font-weight:400;color:var(--mut);font-size:13px">+7 900 000-00-01</span></div>
+      <p class="mut">莫斯科（演示地址，正式版可编辑）</p></div>
+    <div class="card"><span class="tag grey">寄件</span>
+      <div style="font-size:15px;font-weight:800;margin:8px 0 3px">王小明 <span style="font-weight:400;color:var(--mut);font-size:13px">138 0000 0000</span></div>
+      <p class="mut">国内寄件地址（演示）</p></div>`;
+}
+
+
+/* ================= 仓库端（员工模式演示） =================
+   正式版：白名单账号按角色进入（国内仓/莫斯科仓/管理员），客户看不到此入口；
+   合作方员工界面不显示零售运费与收件人信息；节点记录操作人与时间。 */
+const STAGE_NAME = ['','待收货','待称重','待装车','陆运在途','到仓待处理','派送中','已签收'];
+let whPhotoData = '';
+function openWh(){ renderWhHome(); nav('wh','仓库端录入'); }
+function whOrders(stage){ return ORDERS.filter(o=>stageOf(o)===stage); }
+function renderWhHome(){
+  document.getElementById('whCounts').innerHTML = [1,2,3,4].map(s=>
+    `<div class="wh-tile"><b>${whOrders(s).length}</b><span>${STAGE_NAME[s]}</span></div>`).join('');
+}
+function whItemHTML(o, btnLabel, onclick, checkbox){
+  return `<div class="wh-item">${checkbox?`<input type="checkbox" class="load-chk" value="${o.no}" checked>`:''}
+    <div class="inf"><b>${o.no}</b> · ${o.cat} · 预估 ${o.weight}kg · ${o.count}件<br>
+    寄件人 ${o.sender}${o.courier?` · 快递单号 ${o.courier}`:''} · ${STAGE_NAME[stageOf(o)]}</div>
+    ${btnLabel?`<button class="act" onclick="${onclick}">${btnLabel}</button>`:''}</div>`;
+}
+const WH_MODES = {
+  receive:{title:'收货登记', stage:1, btn:'确认收货', empty:'暂无待收货包裹'},
+  weigh:{title:'称重出账', stage:2, btn:'称重', empty:'暂无待称重包裹'},
+  load:{title:'装车发运', stage:3, empty:'暂无待装车包裹'},
+  node:{title:'更新位置', empty:'暂无在途/到仓包裹'},
+  exception:{title:'异常上报', empty:'暂无可上报订单'},
+};
+function whOpen(mode){
+  if(mode==='unclaimed'){ renderUnclaimed(); nav('wh-form','无主件登记'); return; }
+  const m=WH_MODES[mode];
+  let list;
+  if(mode==='node') list=ORDERS.filter(o=>stageOf(o)>=4 && stageOf(o)<7);
+  else if(mode==='exception') list=ORDERS.filter(o=>stageOf(o)<7);
+  else list=whOrders(m.stage);
+  let html='';
+  if(mode==='receive') html+=`<div class="track-bar"><input id="whSearch" placeholder="扫码或输入运单号 / 快递单号 / 寄件手机号"><button onclick="whReceiveSearch()">找单</button></div>`;
+  html += list.length ? list.map(o=>{
+    if(mode==='load') return whItemHTML(o,'','',true);
+    const fn = mode==='receive' ? `doReceive('${o.no}')` : `whForm('${mode}','${o.no}')`;
+    return whItemHTML(o, m.btn||'处理', fn);
+  }).join('') : `<div class="empty">${m.empty}</div>`;
+  if(mode==='load' && list.length) html+=`<button class="btn" onclick="doLoad()">确认装车发运（整批更新节点）</button>`;
+  document.getElementById('whListBody').innerHTML=html;
+  nav('wh-list','仓库端 · '+m.title);
+}
+function whReceiveSearch(){
+  const q=document.getElementById('whSearch').value.trim();
+  if(!q){ toast('请输入单号或手机号'); return; }
+  const o=ORDERS.find(x=>x.no===q||x.courier===q||x.no.endsWith(q));
+  if(!o){ toast('没找到这个单，可登记无主件'); return; }
+  if(stageOf(o)!==1){ toast('该包裹已登记：'+STAGE_NAME[stageOf(o)]); return; }
+  doReceive(o.no);
+}
+function pushNode(o, title, desc){ o.nodes.push([nowStr(), desc, title]); }
+function doReceive(no){
+  const o=ORDERS.find(x=>x.no===no); if(!o) return;
+  o.stage=2; pushNode(o,'国内仓已收货','国内仓已收货，包裹完好');
+  saveOrders(); renderWhHome(); toast(no+' 已登记收货，客户已收到节点更新');
+  whOpen('receive'); stack.pop(); // 回到列表页不叠栈
+}
+function photoFieldHTML(id){
+  return `<div class="fld"><label>上传图片</label>
+    <label class="photo-btn">＋ 拍照 / 上传图片<input type="file" accept="image/*" capture="environment" style="display:none" onchange="whPhoto(this,'${id}')"></label>
+    <img id="${id}" class="photo-prev" style="display:none"></div>`;
+}
+function whPhoto(input, previewId){
+  const f=input.files[0]; if(!f) return;
+  const img=new Image();
+  img.onload=()=>{
+    const c=document.createElement('canvas'), s=Math.min(1,480/img.width);
+    c.width=img.width*s; c.height=img.height*s;
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    whPhotoData=c.toDataURL('image/jpeg',.72);
+    const p=document.getElementById(previewId); p.src=whPhotoData; p.style.display='block';
+  };
+  img.src=URL.createObjectURL(f);
+}
+function whForm(mode, no){
+  const o=ORDERS.find(x=>x.no===no); if(!o) return;
+  whPhotoData='';
+  let html=`<div class="card"><div class="kv"><span>运单号</span><b>${o.no}</b></div>
+    <div class="kv"><span>货物</span><b>${o.cat} · 预估 ${o.weight}kg · ${o.count}件</b></div>
+    <div class="kv"><span>寄件人</span><b>${o.sender}</b></div>
+    <div class="kv"><span>当前状态</span><b>${STAGE_NAME[stageOf(o)]}</b></div></div>`;
+  if(mode==='weigh'){
+    html+=`<div class="card"><div class="sec-t" style="margin-top:0">称重录入</div>
+      <div class="fld"><label>实际重量（公斤）<i>*</i></label><input id="whKg" type="number" inputmode="decimal" placeholder="如 3.25"></div>
+      <div class="fld"><label>包裹尺寸（cm）</label><div class="row3">
+        <input id="whL" type="number" inputmode="decimal" placeholder="长">
+        <input id="whW" type="number" inputmode="decimal" placeholder="宽">
+        <input id="whH" type="number" inputmode="decimal" placeholder="高"></div></div>
+      ${photoFieldHTML('whWeighPrev')}
+      <p class="mut">上秤照片为计费证据，客户在订单里能看到。运费由系统自动计算并推送客户确认，员工端不显示金额。</p></div>
+      <button class="btn" onclick="doWeigh('${no}')">确认称重并出账</button>`;
+  }else if(mode==='node'){
+    const next=NODES[stageOf(o)]||'';
+    html+=`<div class="card"><div class="sec-t" style="margin-top:0">货物到哪里了</div>
+      <div class="fld"><label>当前位置 / 说明<i>*</i></label><input id="whLoc" placeholder="如：已过境阿拉山口 / 莫斯科仓 3 号库位"></div>
+      ${photoFieldHTML('whNodePrev')}</div>
+      <button class="btn" onclick="doNode('${no}',true)">推进节点：${next}</button>
+      <button class="btn ghost" style="margin-top:10px" onclick="doNode('${no}',false)">仅更新位置（不推进节点）</button>`;
+  }else if(mode==='exception'){
+    html+=`<div class="card"><div class="sec-t" style="margin-top:0">异常上报</div>
+      <div class="fld"><label>异常类别</label><div class="chipsel" id="whExcCat">
+        <button class="on" data-v="外箱破损">外箱破损</button><button data-v="疑似违禁品">疑似违禁品</button>
+        <button data-v="渗漏">渗漏</button><button data-v="超重/超尺寸">超重/超尺寸</button><button data-v="其他">其他</button></div></div>
+      ${photoFieldHTML('whExcPrev')}
+      <div class="fld"><label>说明</label><textarea id="whExcNote" rows="2" placeholder="异常情况说明"></textarea></div></div>
+      <button class="btn" onclick="doException('${no}')">上报并通知客服</button>`;
+  }
+  document.getElementById('whFormBody').innerHTML=html;
+  if(mode==='exception') chipGroup('whExcCat');
+  nav('wh-form','仓库端 · '+WH_MODES[mode].title);
+}
+function doWeigh(no){
+  const o=ORDERS.find(x=>x.no===no);
+  const kg=parseFloat(document.getElementById('whKg').value);
+  if(!kg||kg<=0){ toast('请录入公斤数'); return; }
+  const L=parseFloat(document.getElementById('whL').value)||0,
+        W=parseFloat(document.getElementById('whW').value)||0,
+        H=parseFloat(document.getElementById('whH').value)||0;
+  const volW=(L&&W&&H)?L*W*H/6000:0, billW=Math.max(kg,volW);
+  const rate=(o.cat==='食品'||o.cat==='电子产品')?45:30;
+  const fee=Math.ceil(billW*rate);
+  o.weight=kg; o.stage=3; o.fee='¥'+fee+'（待客户确认）';
+  if(whPhotoData) o.weighPhoto=whPhotoData;
+  pushNode(o,'称重出账',`称重 ${kg}kg${volW?`，体积重 ${volW.toFixed(2)}kg，计费重 ${billW.toFixed(2)}kg`:''}，运费已生成，等待客户确认`);
+  saveOrders(); renderWhHome(); toast('已出账并推送客户确认（员工端不显示金额）');
+  goBack(); whOpen('weigh'); stack.pop();
+}
+function doLoad(){
+  const chks=[...document.querySelectorAll('.load-chk:checked')].map(c=>c.value);
+  if(!chks.length){ toast('请勾选要装车的包裹'); return; }
+  const d=new Date(), p=n=>String(n).padStart(2,'0');
+  const batch='陆运批次 '+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes());
+  chks.forEach(no=>{ const o=ORDERS.find(x=>x.no===no);
+    o.stage=4; pushNode(o,'已出库 · 陆运在途',`已装车发运（${batch}），陆运在途`); });
+  saveOrders(); renderWhHome(); toast(chks.length+' 件已装车发运，整批节点已更新');
+  whOpen('load'); stack.pop();
+}
+function doNode(no, advance){
+  const o=ORDERS.find(x=>x.no===no);
+  const loc=document.getElementById('whLoc').value.trim();
+  if(!loc){ toast('请填写货物当前位置'); return; }
+  if(advance){ o.stage=Math.min(7,stageOf(o)+1); pushNode(o,NODES[stageOf(o)-1],loc); }
+  else pushNode(o,'陆运在途 · 位置更新',loc);
+  if(whPhotoData) o.nodePhoto=whPhotoData;
+  saveOrders(); renderWhHome(); toast('位置已更新，客户已收到通知');
+  goBack(); whOpen('node'); stack.pop();
+}
+function doException(no){
+  const o=ORDERS.find(x=>x.no===no);
+  const cat=document.querySelector('#whExcCat button.on').dataset.v;
+  const note=document.getElementById('whExcNote').value.trim();
+  o.exception=cat+(note?'：'+note:'');
+  pushNode(o,'异常上报','仓库上报异常：'+o.exception);
+  saveOrders(); toast('已上报，客服收到通知，异常件暂不装车');
+  goBack();
+}
+function renderUnclaimed(){
+  whPhotoData='';
+  let list=[]; try{ list=JSON.parse(localStorage.getItem('jijian_unclaimed_v1')||'[]'); }catch(e){}
+  document.getElementById('whFormBody').innerHTML=`
+    <div class="card"><div class="sec-t" style="margin-top:0">无主件登记</div>
+      <div class="fld"><label>国内快递单号<i>*</i></label><input id="ucCourier" placeholder="面单上的快递单号"></div>
+      <div class="fld"><label>寄件人（面单信息）</label><input id="ucSender" placeholder="姓名 / 手机号"></div>
+      ${photoFieldHTML('ucPrev')}
+      <div class="fld"><label>备注</label><textarea id="ucNote" rows="2" placeholder="包裹外观、重量等"></textarea></div></div>
+    <button class="btn" onclick="doUnclaimed()">登记待认领</button>
+    ${list.length?`<div class="sec-t" style="margin-top:18px">待认领（${list.length}）</div>`+list.map(u=>
+      `<div class="wh-item"><div class="inf"><b>${u.courier}</b> · ${u.sender||'寄件人不详'}<br>${u.time}${u.note?' · '+u.note:''}</div></div>`).join(''):''}`;
+}
+function doUnclaimed(){
+  const courier=document.getElementById('ucCourier').value.trim();
+  if(!courier){ toast('请填写快递单号'); return; }
+  let list=[]; try{ list=JSON.parse(localStorage.getItem('jijian_unclaimed_v1')||'[]'); }catch(e){}
+  list.unshift({courier, sender:document.getElementById('ucSender').value.trim(),
+    note:document.getElementById('ucNote').value.trim(), time:nowStr(), photo:whPhotoData});
+  try{ localStorage.setItem('jijian_unclaimed_v1',JSON.stringify(list)); }catch(e){}
+  toast('已登记待认领，客服后台可匹配订单');
+  renderUnclaimed();
+}
+
+
+/* ================= 生活服务聚合页 ================= */
+function renderLife(){
+  document.getElementById('lifeList').innerHTML = LIFE_SERVICES.map(s=>`
+    <div class="wh-item"><div class="inf"><b>${s.name}</b> <span class="tag grey">筹备中</span><br>${s.desc}</div>
+    <button class="act" onclick="toast('已登记「${s.name}」，上线后第一时间通知你（演示）')">上线通知我</button></div>`).join('');
+}
+
+/* ================= 客户晒单 =================
+   设计：不做开放社区，先做「订单关联晒单 + 客服审核展示」。
+   正式版需接微信内容安全审核（文字/图片），视频晒单等执照与量起来再开。 */
+const POST_SEED = [
+  {name:'小陈', time:'2026-12-18', order:'JJ202611150002', photo:'',
+   text:'食品包裹到了，称重照片拍得清清楚楚，几斤几两对得上。陆运 21 天到莫斯科，比我预期的快，派送到门也准时。'},
+  {name:'Anna', time:'2026-12-15', order:'', photo:'',
+   text:'第一次寄，客服把流程讲得很细，节点每一步都能查到，不用天天追着问包裹到哪了。'},
+];
+function loadPosts(){
+  try{ const s=localStorage.getItem('jijian_posts_v1'); if(s) return JSON.parse(s); }catch(e){}
+  return JSON.parse(JSON.stringify(POST_SEED));
+}
+let POSTS = loadPosts();
+function renderPosts(){
+  document.getElementById('postFeed').innerHTML = POSTS.map(p=>`
+    <div class="post"><div class="ph"><div class="pa">${p.name[0]}</div>
+      <div><div class="pn">${p.name}</div><div class="pt">${p.time}${p.order?' · 订单 '+p.order:''}</div></div></div>
+      <div class="pb">${p.text}</div>
+      ${p.photo?`<img src="${p.photo}">`:''}</div>`).join('');
+}
+function openPost(){
+  whPhotoData='';
+  const sel=document.getElementById('postOrder');
+  sel.innerHTML='<option value="">不关联订单</option>'+ORDERS.map(o=>
+    `<option value="${o.no}">${o.no} · ${o.cat} · ${STAGE_NAME[stageOf(o)]}</option>`).join('');
+  document.getElementById('postText').value='';
+  document.getElementById('postPrev').style.display='none';
+  nav('post','发晒单');
+}
+function submitPost(){
+  const text=document.getElementById('postText').value.trim();
+  if(!text){ toast('写点什么再提交'); return; }
+  const d=new Date(), p=n=>String(n).padStart(2,'0');
+  POSTS.unshift({name:'我', time:`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`,
+    order:document.getElementById('postOrder').value, photo:whPhotoData, text});
+  try{ localStorage.setItem('jijian_posts_v1',JSON.stringify(POSTS)); }catch(e){}
+  renderPosts(); toast('晒单已提交，审核后展示（演示直接上墙）');
+  switchTab('home');
+}
+
+/* 初始化 */
+renderServices();
+renderOrders('all');
+renderAddresses();
+renderPosts();
+</script>
+</body>
+</html>

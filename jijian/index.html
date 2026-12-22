@@ -250,6 +250,13 @@
           <button onclick="nav('order','在线下单')">在线下单<span>生成运单号</span></button>
           <button onclick="nav('track','查包裹')">查包裹<span>节点全程可查</span></button>
         </div>
+        <div class="card" style="display:flex;align-items:center;gap:12px;cursor:pointer" onclick="nav('translate','俄语翻译')">
+          <div style="flex:1;min-width:0">
+            <div style="font-size:14.5px;font-weight:800">俄语翻译 <span class="tag">可用</span></div>
+            <div class="mut" style="font-size:12.5px;margin-top:2px">中俄互译 + 在俄生活常用句，点开就能用</div>
+          </div>
+          <div style="font-size:18px;color:var(--mut)">›</div>
+        </div>
         <div class="card">
           <div class="sec-t" style="margin-top:0">集运流程</div>
           <div class="steps">
@@ -489,6 +496,27 @@
         <button class="btn ghost" style="margin-top:10px" onclick="switchTab('orders')">查看我的包裹</button>
       </section>
 
+      <!-- ============ 俄语翻译 ============ -->
+      <section class="view" id="v-translate">
+        <div class="card">
+          <div class="row2" style="margin-bottom:12px">
+            <button class="btn dark" id="trDirBtn" onclick="trSwap()">中文 → Русский</button>
+            <button class="btn ghost" onclick="trSwap()">⇄ 互换</button>
+          </div>
+          <div class="fld"><label>输入要翻译的话</label>
+            <textarea id="trInput" rows="3" placeholder="比如：我的包裹到了吗？"></textarea></div>
+          <button class="btn" onclick="doTranslate()">翻译</button>
+          <div id="trResult" style="display:none;margin-top:14px">
+            <div class="sec-t" style="margin-top:0">译文</div>
+            <p id="trOutput" style="font-size:16px;line-height:1.7;font-weight:700"></p>
+            <button class="btn ghost" style="margin-top:10px" onclick="copyText(document.getElementById('trOutput').textContent)">复制译文</button>
+          </div>
+          <p class="mut" style="margin-top:12px">演示版走免费翻译接口，正式版接腾讯翻译并做领域优化；重要文件建议找客服人工翻译。</p>
+        </div>
+        <div class="sec-t">在俄生活常用句（点复制）</div>
+        <div id="phraseList"></div>
+      </section>
+
       <!-- ============ 生活服务（聚合页） ============ -->
       <section class="view" id="v-life">
         <p class="mut" style="margin-bottom:14px;font-size:13.5px">在俄生活需要的服务，陆续上线中。点「上线通知我」登记，哪个先开先通知你。</p>
@@ -553,6 +581,7 @@ const SERVICES = [
 ];
 /* 生活服务聚合页里的子服务（筹备中，登记需求） */
 const LIFE_SERVICES = [
+  {name:'俄语翻译', desc:'中俄互译 + 在俄生活常用句', open:'translate'},
   {name:'接机', desc:'三大机场接送，中文司机举牌接人'},
   {name:'搬家', desc:'宿舍、公寓搬运，打包车辆一条龙'},
   {name:'住房', desc:'租房信息与带看协助，避开黑中介'},
@@ -974,7 +1003,9 @@ function doUnclaimed(){
 
 /* ================= 生活服务聚合页 ================= */
 function renderLife(){
-  document.getElementById('lifeList').innerHTML = LIFE_SERVICES.map(s=>`
+  document.getElementById('lifeList').innerHTML = LIFE_SERVICES.map(s=> s.open ? `
+    <div class="wh-item"><div class="inf"><b>${s.name}</b> <span class="tag">可用</span><br>${s.desc}</div>
+    <button class="act" onclick="nav('${s.open}','${s.name}')">打开</button></div>` : `
     <div class="wh-item"><div class="inf"><b>${s.name}</b> <span class="tag grey">筹备中</span><br>${s.desc}</div>
     <button class="act" onclick="toast('已登记「${s.name}」，上线后第一时间通知你（演示）')">上线通知我</button></div>`).join('');
 }
@@ -1016,7 +1047,8 @@ function submitPost(){
   POSTS.unshift({name:'我', time:`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`,
     order:document.getElementById('postOrder').value, photo:whPhotoData, text});
   try{ localStorage.setItem('jijian_posts_v1',JSON.stringify(POSTS)); }catch(e){}
-  renderPosts(); toast('晒单已提交，审核后展示（演示直接上墙）');
+  renderPosts();
+renderPhrases(); toast('晒单已提交，审核后展示（演示直接上墙）');
   switchTab('home');
 }
 
@@ -1040,6 +1072,48 @@ function copyAddr(){
   const phone=document.getElementById('addrPhone').textContent;
   const full=document.getElementById('addrFull').textContent;
   copyText(`${name} ${phone} ${full}`);
+}
+
+
+/* ================= 俄语翻译 ================= */
+let trDir = 'zh-ru';
+function trSwap(){
+  trDir = trDir==='zh-ru' ? 'ru-zh' : 'zh-ru';
+  document.getElementById('trDirBtn').textContent = trDir==='zh-ru' ? '中文 → Русский' : 'Русский → 中文';
+  document.getElementById('trInput').placeholder = trDir==='zh-ru' ? '比如：我的包裹到了吗？' : 'Например: Где моя посылка?';
+}
+async function doTranslate(){
+  const q = document.getElementById('trInput').value.trim();
+  if(!q){ toast('先输入要翻译的话'); return; }
+  const out = document.getElementById('trOutput');
+  document.getElementById('trResult').style.display='block';
+  out.textContent = '翻译中…';
+  const sl = trDir==='zh-ru' ? 'zh-CN' : 'ru', tl = trDir==='zh-ru' ? 'ru' : 'zh-CN';
+  try{
+    const r = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl='+sl+'&tl='+tl+'&dt=t&q='+encodeURIComponent(q));
+    const d = await r.json();
+    out.textContent = d[0].map(s=>s[0]).join('') || '没翻出来，换个说法试试';
+  }catch(e){
+    out.textContent = '翻译接口暂时连不上，检查网络后再试（正式版走腾讯翻译）';
+  }
+}
+const PHRASES = [
+  ['取包裹','Здравствуйте, я пришёл за посылкой. Вот мой номер.','您好，我来取包裹，这是我的编号。'],
+  ['问包裹','Подскажите, моя посылка уже пришла?','请问，我的包裹到了吗？'],
+  ['问路','Извините, как дойти до метро?','打扰一下，请问地铁怎么走？'],
+  ['打车','Мне нужно в аэропорт Шереметьево, пожалуйста.','麻烦去谢列梅捷沃机场。'],
+  ['租房','Я ищу квартиру на длительный срок. Можно посмотреть?','我想长租一套房，可以看房吗？'],
+  ['就医','У меня болит горло и температура. Мне нужен врач.','我嗓子疼还发烧，需要看医生。'],
+  ['办卡','Я хочу открыть банковскую карту. Что для этого нужно?','我想办一张银行卡，需要什么材料？'],
+  ['超市','Где можно найти рис и соевый соус?','请问大米和酱油在哪儿？'],
+  ['感谢','Большое спасибо за помощь!','非常感谢您的帮助！'],
+  ['听不懂','Извините, я плохо говорю по-русски. Повторите медленнее, пожалуйста.','不好意思，我俄语不太好，请说慢一点。'],
+];
+function renderPhrases(){
+  document.getElementById('phraseList').innerHTML = PHRASES.map(p=>`
+    <div class="wh-item" style="cursor:pointer" onclick="copyText('${p[1].replace(/'/g,"\\'")}')">
+      <div class="inf"><b>${p[0]}</b><br><span style="color:var(--ink);font-size:13.5px">${p[1]}</span><br>${p[2]}</div>
+      <button class="act">复制</button></div>`).join('');
 }
 
 /* 初始化 */

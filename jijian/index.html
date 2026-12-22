@@ -237,13 +237,13 @@
         <div class="sec-t">中俄集运 · 快捷入口</div>
         <div class="quick" style="margin-bottom:14px">
           <button onclick="nav('calc','运费试算')">运费试算<span>先算再寄</span></button>
-          <button onclick="nav('addr','仓库地址')">仓库地址<span>一键复制 · 淘宝寄件</span></button>
+          <button onclick="nav('order','在线下单')">在线下单<span>生成运单号</span></button>
           <button onclick="nav('track','查包裹')">查包裹<span>节点全程可查</span></button>
         </div>
         <div class="card">
           <div class="sec-t" style="margin-top:0">集运流程</div>
           <div class="steps">
-            <div><b>1</b>复制仓库地址<br>淘宝购物 / 寄件</div>
+            <div><b>1</b>在线下单<br>生成运单号</div>
             <div><b>2</b>寄到国内仓<br>写上运单号</div>
             <div><b>3</b>称重出账<br>确认后付款</div>
             <div><b>4</b>陆运在途<br>节点可查</div>
@@ -325,8 +325,7 @@
           </div>
         </div>
         <div class="card">
-          <div class="sec-t" style="margin-top:0">寄件人（国内，选填）</div>
-          <p class="mut" style="margin-bottom:11px">淘宝/拼多多购物不用填寄件人，填好下面的快递单号就行，仓库扫面单匹配。</p>
+          <div class="sec-t" style="margin-top:0">寄件人（国内）</div>
           <div class="row2">
             <div class="fld"><label>姓名<i>*</i></label><input id="sName" placeholder="寄件人姓名"></div>
             <div class="fld"><label>手机号<i>*</i></label><input id="sPhone" inputmode="tel" placeholder="国内手机号"></div>
@@ -359,8 +358,8 @@
           <div class="fld"><label>国内快递单号（选填）</label><input id="ordCourier" placeholder="寄往国内仓的快递单号，仓库扫面单自动匹配"></div>
           <div class="fld"><label>备注</label><textarea id="ordNote" rows="2" placeholder="物品清单、特殊说明（选填）"></textarea></div>
         </div>
-        <button class="btn" onclick="submitOrder()">提交预报，生成运单号</button>
-        <p class="mut" style="margin-top:12px;text-align:center">预报后仓库扫快递面单就能匹配到你的包裹；<br>称重出账后客服会联系确认运费。</p>
+        <button class="btn" onclick="submitOrder()">提交订单，生成运单号</button>
+        <p class="mut" style="margin-top:12px;text-align:center">提交后把包裹寄到国内仓并写上运单号；<br>称重出账后客服会联系确认运费。</p>
       </section>
 
       <!-- ============ 下单成功 ============ -->
@@ -452,33 +451,6 @@
           先从中俄集运做起——明码标价、节点可查；莫斯科本地配送、接机、搬家、住房等服务将陆续上线，一个小程序解决在俄生活的大小事。<br><br>
           件件有迹，步步可查。</p>
         </div>
-      </section>
-
-      <!-- ============ 仓库地址 ============ -->
-      <section class="view" id="v-addr">
-        <div class="hero" style="margin-bottom:14px">
-          <h2>你的专属标识 <b>JJ-8821</b></h2>
-          <p>收件人里带上这个标识，包裹到仓我们就知道是你的，不会弄混。正式版每个客户一个专属标识。</p>
-        </div>
-        <div class="card">
-          <div class="sec-t" style="margin-top:0">国内仓收货地址</div>
-          <div class="kv"><span>收件人</span><b id="addrName">迹件集运仓 JJ-8821</b></div>
-          <div class="kv"><span>电话</span><b id="addrPhone">138-0000-0000（占位）</b></div>
-          <div class="kv"><span>地址</span><b id="addrFull">广东省深圳市＿＿区＿＿路＿＿号 迹件仓（占位，待填）</b></div>
-          <button class="btn" style="margin-top:14px" onclick="copyAddr()">一键复制全部（淘宝粘贴用）</button>
-          <div class="row2" style="margin-top:10px">
-            <button class="btn ghost" onclick="copyText(document.getElementById('addrName').textContent)">复制收件人</button>
-            <button class="btn ghost" onclick="copyText(document.getElementById('addrFull').textContent)">复制地址</button>
-          </div>
-        </div>
-        <div class="card">
-          <div class="sec-t" style="margin-top:0">怎么用</div>
-          <p class="mut" style="font-size:13.5px">1. 淘宝 / 拼多多买东西，收货地址直接粘贴上面这份；自己寄件也寄到这个地址<br>
-          2. 包裹发出后，回来点「预报包裹」填快递单号，仓库扫面单自动匹配<br>
-          3. 到仓称重出账，节点全程在「查包裹」里看</p>
-        </div>
-        <button class="btn dark" onclick="nav('order','预报包裹')">预报包裹（填快递单号）</button>
-        <button class="btn ghost" style="margin-top:10px" onclick="switchTab('orders')">查看我的包裹</button>
       </section>
 
       <!-- ============ 生活服务（聚合页） ============ -->
@@ -628,7 +600,7 @@ function renderServices(){
 }
 function openService(id){
   const s = SERVICES.find(x=>x.id===id);
-  if(id==='logistics'){ nav('addr','中俄集运 · 仓库地址'); return; }
+  if(id==='logistics'){ nav('order','中俄集运 · 在线下单'); return; }
   if(id==='life'){ renderLife(); nav('life','生活服务'); return; }
   document.getElementById('soonName').textContent = s.name + ' · 筹备中';
   document.getElementById('soonDesc').textContent = s.soonDesc || '';
@@ -671,7 +643,7 @@ function doCalc(){
         正式运费以国内仓称重出账、客服确认为准
       </div>
     </div>
-    <button class="btn" onclick="nav('addr','仓库地址')">复制仓库地址去寄件</button>`;
+    <button class="btn" onclick="nav('order','在线下单')">按这个重量下单</button>`;
   document.getElementById('ordWeight').value = w;
 }
 
@@ -683,7 +655,7 @@ function nowStr(){
 function submitOrder(){
   const g=id=>document.getElementById(id).value.trim();
   const method=getMethod().dataset.v;
-  // 寄件人选填：淘宝购物场景没有寄件人信息，靠快递单号匹配
+  if(!g('sName')||!g('sPhone')){ toast('请填写寄件人姓名和手机号'); return; }
   if(!g('rName')||!g('rPhone')){ toast('请填写收件人姓名和电话'); return; }
   if(method==='派送到门' && !g('rAddr')){ toast('派送到门需要填写地址'); return; }
   const w=parseFloat(g('ordWeight')), c=parseInt(g('ordCount'))||1;
@@ -743,7 +715,7 @@ function renderOrders(f){
   });
   document.getElementById('orderList').innerHTML = list.length
     ? list.map(orderCardHTML).join('')
-    : '<div class="empty">暂无订单<br><button class="btn" style="width:auto;padding:11px 30px;margin-top:8px" onclick="nav(\'addr\',\'仓库地址\')">先复制仓库地址</button></div>';
+    : '<div class="empty">暂无订单<br><button class="btn" style="width:auto;padding:11px 30px;margin-top:8px" onclick="nav(\'order\',\'在线下单\')">去下第一单</button></div>';
 }
 function filterOrders(f,btn){
   document.querySelectorAll('#ordFilters button').forEach(b=>b.classList.toggle('on',b===btn));
@@ -1010,28 +982,6 @@ function submitPost(){
   try{ localStorage.setItem('jijian_posts_v1',JSON.stringify(POSTS)); }catch(e){}
   renderPosts(); toast('晒单已提交，审核后展示（演示直接上墙）');
   switchTab('home');
-}
-
-
-/* ================= 仓库地址复制 ================= */
-function copyText(t){
-  const done=()=>toast('已复制，去淘宝粘贴吧');
-  if(navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(t).then(done).catch(()=>fallbackCopy(t,done));
-  }else fallbackCopy(t,done);
-}
-function fallbackCopy(t,done){
-  const ta=document.createElement('textarea'); ta.value=t;
-  ta.style.position='fixed'; ta.style.opacity='0';
-  document.body.appendChild(ta); ta.select();
-  try{ document.execCommand('copy'); done(); }catch(e){ toast('复制失败，请长按手动复制'); }
-  document.body.removeChild(ta);
-}
-function copyAddr(){
-  const name=document.getElementById('addrName').textContent;
-  const phone=document.getElementById('addrPhone').textContent;
-  const full=document.getElementById('addrFull').textContent;
-  copyText(`${name} ${phone} ${full}`);
 }
 
 /* 初始化 */

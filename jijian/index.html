@@ -197,6 +197,51 @@
   .post .pb{font-size:14px;line-height:1.75;color:#333a31}
   .post img{width:100%;border-radius:12px;margin-top:10px}
   .exc-flag{display:inline-block;font-size:11px;font-weight:800;color:#b3372a;background:#fdecea;padding:2px 8px;border-radius:99px}
+
+  /* ===== 美术升级层（2026-12-24） ===== */
+  :root{ --bg:#f6f3ea; --line:#e8e2d2; --mut:#8a8574; --txt:#26291f;
+    --shadow:0 1px 2px rgba(62,74,44,.05),0 10px 28px -12px rgba(62,74,44,.22); }
+  .phone{background:
+    radial-gradient(560px 300px at 115% -60px, rgba(127,166,83,.16), transparent 65%),
+    radial-gradient(420px 260px at -80px 320px, rgba(217,237,190,.35), transparent 60%),
+    var(--bg)}
+  .topbar{background:linear-gradient(120deg,#2a4423,#46662f 60%,#5f8440)}
+  .hero{background:
+    radial-gradient(340px 200px at 108% -30%, rgba(217,237,190,.38), transparent 60%),
+    radial-gradient(240px 180px at -10% 115%, rgba(155,232,21,.16), transparent 55%),
+    linear-gradient(128deg,#2a4423 0%,#46662f 52%,#7fa653 125%);
+    border-radius:26px;padding:26px 22px 22px;box-shadow:0 18px 36px -16px rgba(46,74,38,.55)}
+  .hero::after{content:"迹";position:absolute;right:2px;top:-34px;font-size:150px;font-weight:900;
+    font-family:"Songti SC","STSong",serif;color:rgba(255,255,255,.07);line-height:1;pointer-events:none}
+  .hero h2{font-family:"Songti SC","STSong","Noto Serif SC",serif;font-size:27px;line-height:1.42;letter-spacing:.02em;position:relative;z-index:1}
+  .hero h2 b{color:#d9edbe}
+  .hero p{position:relative;z-index:1;color:rgba(255,255,255,.82);line-height:1.75}
+  .hero .chips{position:relative;z-index:1}
+  .hero .chips span{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.22);
+    backdrop-filter:blur(4px);letter-spacing:.06em}
+  .card{border:1px solid rgba(232,226,210,.9);border-radius:20px}
+  .sec-t{font-family:"Songti SC","STSong",serif;font-size:16.5px;letter-spacing:.04em}
+  .svc{border:1px solid rgba(232,226,210,.9);border-radius:20px}
+  .svc .ic{border-radius:15px}
+  .svc.main{background:radial-gradient(200px 140px at 110% -20%,rgba(217,237,190,.4),transparent 60%),
+    linear-gradient(140deg,#2a4423,#4a6d36 60%,#7fa653)}
+  .quick button{border:1px solid rgba(232,226,210,.9);border-radius:18px}
+  .btn{background:linear-gradient(120deg,#b7ec4a,#8fd41c 60%,#79b80e);
+    box-shadow:0 10px 22px -10px rgba(121,184,14,.65);border-radius:16px;letter-spacing:.05em}
+  .btn.dark{background:linear-gradient(120deg,#33512a,#56743c);box-shadow:0 10px 22px -12px rgba(46,74,38,.6)}
+  .btn.ghost{background:rgba(255,255,255,.75);box-shadow:none}
+  .track-bar{border:1px solid rgba(232,226,210,.9);border-radius:18px}
+  .post{border:1px solid rgba(232,226,210,.9);border-radius:20px;position:relative}
+  .post::before{content:"“";position:absolute;right:16px;top:2px;font-size:44px;
+    font-family:"Songti SC",serif;color:rgba(127,166,83,.22);line-height:1}
+  .tabbar{margin:0 14px 12px;border-radius:22px;border:1px solid rgba(232,226,210,.95);
+    background:rgba(255,255,255,.88);backdrop-filter:blur(10px);
+    box-shadow:0 14px 30px -14px rgba(62,74,44,.35)}
+  .addr-label{border:1.5px dashed rgba(127,166,83,.55)!important;background:
+    repeating-linear-gradient(-45deg,rgba(127,166,83,.05) 0 10px,transparent 10px 20px),#fffdf6!important}
+  .code-stamp{display:inline-block;transform:rotate(-3deg);border:1.5px solid #b3543e;color:#b3543e;
+    border-radius:6px;padding:1px 7px;font-size:11px;font-weight:800;letter-spacing:.08em;margin-left:8px;
+    background:rgba(179,84,62,.06)}
 </style>
 </head>
 <body>
@@ -230,10 +275,10 @@
           <p>国内寄出 → 陆运到莫斯科仓 → 自提或派送到门<br>下单、称重、出账、发运、到仓，节点全程可查</p>
           <div class="chips"><span>明码标价</span><span>节点可查</span><span>莫斯科仓自提 / 派送</span></div>
         </div>
-        <div class="card" style="display:flex;align-items:center;gap:12px;cursor:pointer" onclick="nav('addr','仓库地址')">
+        <div class="card addr-label" style="display:flex;align-items:center;gap:12px;cursor:pointer" onclick="nav('addr','仓库地址')">
           <div style="flex:1;min-width:0">
             <div style="font-size:12px;color:var(--mut);font-weight:700">国内仓收货地址 · 淘宝购物 / 寄件填这里</div>
-            <div style="font-size:14.5px;font-weight:800;margin-top:3px">鑫鼎汇 · 你的编号 1001</div>
+            <div style="font-size:14.5px;font-weight:800;margin-top:3px">鑫鼎汇<span class="code-stamp">编号 1001</span></div>
             <div class="mut" style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">江苏省 南京市 栖霞区马群街道金马路11号3楼-1001</div>
           </div>
           <button class="btn" style="width:auto;padding:10px 18px;flex:none" onclick="event.stopPropagation();copyAddr()">复制</button>
